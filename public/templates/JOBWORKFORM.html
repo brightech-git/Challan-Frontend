@@ -1,0 +1,155 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>Job Work Issue</title>
+  <!-- Upload the entire document as Challan Format content with ID JOBWORKFORM.
+       Data is the selected TranWt record injected by the application.
+       Optional standalone preview: ?data=<URL-encoded transaction JSON>. -->
+  <style>
+    * { box-sizing: border-box; }
+    html, body { margin: 0; padding: 0; background: #fff; color: #000; font-family: Arial, Helvetica, sans-serif; }
+    #job-work-printable { width: 210mm; height: 297mm; padding: 10mm; display: flex; flex-direction: column; background: #fff; font-size: 12px; line-height: 1.24; }
+    .title { position: relative; height: 8mm; flex-shrink: 0; margin-bottom: 3mm; text-align: center; }
+    h1 { font-size: 18px; line-height: 8mm; margin: 0; font-weight: 700; }
+    .copy-label { position: absolute; right: 0; top: 0; max-width: 40mm; font-size: 9px; line-height: 8mm; }
+    .sheet { border: 1px solid #555; flex: 1; min-height: 0; display: flex; flex-direction: column; }
+    .top { display: grid; grid-template-columns: 50% 50%; height: 112mm; flex-shrink: 0; border-bottom: 1px solid #555; }
+    .address-column { display: grid; grid-template-rows: 32mm 40mm 40mm; border-right: 1px solid #555; }
+    .address-block { padding: 2mm 1.5mm; overflow-wrap: anywhere; }
+    .address-block + .address-block { border-top: 1px solid #555; }
+    .company-name { font-size: 13px; font-weight: bold; margin-bottom: 1mm; }
+    .sender .company-name { text-transform: uppercase; }
+    .sender { font-size: 10.5px; }
+    .block-label { font-size: 12px; margin-bottom: 2mm; }
+    .address-text { white-space: pre-line; }
+    .detail { margin-top: .5mm; }
+    .metadata { display: flex; flex-direction: column; }
+    .meta-grid { display: grid; grid-template-columns: 1fr 1fr; }
+    .meta-cell { min-height: 12mm; padding: 1.5mm 1mm; border-bottom: 1px solid #555; overflow-wrap: anywhere; }
+    .meta-cell:nth-child(odd) { border-right: 1px solid #555; }
+    .meta-value { font-weight: bold; margin-top: .6mm; min-height: 4mm; }
+    .nature { flex: 1; padding: 2mm 1mm; }
+    .goods { border-collapse: collapse; table-layout: fixed; width: 100%; height: 60mm; flex-shrink: 0; font-size: 12px; }
+    .goods th, .goods td { border-right: 1px solid #555; padding: 1.5mm 1mm; }
+    .goods th:last-child, .goods td:last-child { border-right: 0; }
+    .goods thead { height: 10mm; }
+    .goods thead th { border-bottom: 1px solid #555; font-weight: normal; text-align: center; }
+    .goods tbody { height: 43mm; }
+    .goods tbody td { vertical-align: top; padding-top: 2mm; }
+    .goods tfoot { height: 7mm; }
+    .goods tfoot td { border-top: 1px solid #555; border-bottom: 1px solid #555; }
+    .description { font-weight: bold; overflow-wrap: anywhere; }
+    .quantity { text-align: right; font-weight: bold; white-space: nowrap; font-size: 11px; }
+    .closing { position: relative; flex: 1; min-height: 25mm; }
+    .errors { position: absolute; right: 2mm; top: 1mm; font-style: italic; }
+    .signature { position: absolute; bottom: 0; right: 0; width: 50%; height: 20mm; border-top: 1px solid #555; border-left: 1px solid #555; padding: 2mm; display: flex; flex-direction: column; justify-content: space-between; text-align: right; }
+    .for-company { font-weight: bold; text-align: center; font-size: 11px; overflow-wrap: anywhere; }
+    .signatory { font-size: 11px; }
+    .footer { flex-shrink: 0; height: 6mm; padding-top: 2mm; text-align: center; font-size: 11px; }
+    @page { size: A4 portrait; margin: 0; }
+    @media print {
+      html, body { width: 210mm; margin: 0; padding: 0; }
+      #job-work-printable { margin: 0; break-inside: avoid; }
+      * { -webkit-print-color-adjust: exact; print-color-adjust: exact; }
+    }
+  </style>
+</head>
+<body>
+  <main id="job-work-printable">
+    <header class="title"><h1>JOB WORK ISSUE</h1><span class="copy-label" id="copy-label"></span></header>
+    <div class="sheet">
+      <div class="top">
+        <div class="address-column">
+          <section id="from-company" class="address-block sender"></section>
+          <section class="address-block"><div class="block-label">Dispatch To</div><div id="dispatch-company"></div></section>
+          <section class="address-block"><div class="block-label">Party</div><div id="party-company"></div></section>
+        </div>
+        <div class="metadata">
+          <div class="meta-grid">
+            <div class="meta-cell">Voucher No.<div class="meta-value" id="voucher-no"></div></div>
+            <div class="meta-cell">Dated<div class="meta-value" id="voucher-date"></div></div>
+            <div class="meta-cell">Supplier's Ref./Order No.<div class="meta-value" id="supplier-ref"></div></div>
+            <div class="meta-cell">Mode/Terms of Payment<div class="meta-value"></div></div>
+            <div class="meta-cell">Dispatch Doc No.<div class="meta-value"></div></div>
+            <div class="meta-cell">Destination<div class="meta-value"></div></div>
+            <div class="meta-cell">Dispatched through<div class="meta-value"></div></div>
+            <div class="meta-cell">Duration of Process<div class="meta-value"></div></div>
+          </div>
+          <div class="nature">Nature of Processing</div>
+        </div>
+      </div>
+      <table class="goods">
+        <colgroup><col style="width:5%"><col style="width:81%"><col style="width:14%"></colgroup>
+        <thead><tr><th>Sl<br>No.</th><th>Description of Goods</th><th>Quantity</th></tr></thead>
+        <tbody><tr><td>1</td><td class="description" id="goods-description"></td><td class="quantity" id="goods-quantity"></td></tr></tbody>
+        <tfoot><tr><td></td><td style="text-align:right">Total</td><td class="quantity" id="total-quantity"></td></tr></tfoot>
+      </table>
+      <div class="closing"><span class="errors">E. &amp; O.E.</span>
+        <div class="signature"><div class="for-company" id="signature-company"></div><div class="signatory">Authorised Signatory</div></div>
+      </div>
+    </div>
+    <footer class="footer">This is a Computer Generated Document</footer>
+  </main>
+  <script>
+    function loadDataFromUrl() {
+      try {
+        const value = new URLSearchParams(window.location.search).get("data");
+        const parsed = value ? JSON.parse(value) : {};
+        return parsed && typeof parsed === "object" && !Array.isArray(parsed) ? parsed : {};
+      } catch { return {}; }
+    }
+    const tranWt = loadDataFromUrl();
+    function hasValue(value) { return value !== null && value !== undefined && String(value).trim() !== ""; }
+    function setText(id, value) { const el = document.getElementById(id); if (el) el.textContent = hasValue(value) ? String(value) : ""; }
+    function appendLine(target, text, className) {
+      if (!hasValue(text)) return;
+      const line = document.createElement("div");
+      if (className) line.className = className;
+      line.textContent = String(text); target.appendChild(line);
+    }
+    function renderCompany(id, company, companyId, companyName) {
+      const target = document.getElementById(id); if (!target) return;
+      company = company || {};
+      appendLine(target, company.companyName || companyName || companyId, "company-name");
+      const lines = [company.address1, company.address2, company.address3, company.address4].filter(hasValue).map(value => String(value).trim());
+      const normalize = value => String(value).toLowerCase().replace(/[^\p{L}\p{N}]+/gu, " ").trim();
+      [company.area, company.city].filter(hasValue).forEach(value => {
+        if (!(" " + normalize(lines.join(" ")) + " ").includes(" " + normalize(value) + " ")) lines.push(String(value).trim());
+      });
+      appendLine(target, lines.join("\n"), "address-text");
+      appendLine(target, company.phone ? "Mobile " + company.phone : "", "detail");
+      appendLine(target, company.gstNo ? "GSTIN/UIN : " + company.gstNo : "", "detail");
+      const stateCode = company.stateId != null ? String(company.stateId).padStart(2, "0") : company.stateCode;
+      const state = [company.stateName, hasValue(stateCode) ? "Code : " + stateCode : ""].filter(hasValue).join(", ");
+      appendLine(target, state ? "State Name : " + state : "", "detail");
+    }
+    function dateText(value) {
+      if (!hasValue(value)) return "";
+      const match = String(value).match(/^(\d{4})-(\d{2})-(\d{2})/);
+      if (!match) return String(value);
+      const months = ["Jan", "Feb", "Mar", "Apr", "May", "Jun", "Jul", "Aug", "Sep", "Oct", "Nov", "Dec"];
+      const month = months[Number(match[2]) - 1];
+      return month ? Number(match[3]) + "-" + month + "-" + match[1].slice(-2) : String(value);
+    }
+    const voucher = hasValue(tranWt.id) ? String(tranWt.id).padStart(3, "0") : "";
+    setText("voucher-no", voucher);
+    setText("supplier-ref", voucher);
+    setText("voucher-date", dateText(tranWt.tranDate));
+    setText("copy-label", tranWt.headerRight);
+    renderCompany("from-company", tranWt.fromCompanyDetails, tranWt.fromCompanyId, tranWt.fromCompanyName);
+    renderCompany("dispatch-company", tranWt.toCompanyDetails, tranWt.toCompanyId, tranWt.toCompanyName);
+    renderCompany("party-company", tranWt.toCompanyDetails, tranWt.toCompanyId, tranWt.toCompanyName);
+    const description = tranWt.description || tranWt.metalName || tranWt.metalId || "";
+    const hsn = hasValue(tranWt.hsnCode) ? " HSN " + tranWt.hsnCode : "";
+    setText("goods-description", description + hsn);
+    const quantity = tranWt.netWt != null && Number.isFinite(Number(tranWt.netWt))
+      ? Number(tranWt.netWt).toLocaleString("en-IN", { minimumFractionDigits: 3, maximumFractionDigits: 3 }) + " gms" : "";
+    setText("goods-quantity", quantity);
+    setText("total-quantity", quantity);
+    const sender = (tranWt.fromCompanyDetails || {}).companyName || tranWt.fromCompanyName || tranWt.fromCompanyId;
+    setText("signature-company", sender ? "for " + String(sender).toUpperCase() : "");
+  </script>
+</body>
+</html>

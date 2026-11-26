@@ -23,6 +23,7 @@ import { amountInWords } from "@/lib/numberToWords";
 import DeliveryChallan from "./DeliveryChallan";
 import AuthorizationLetter from "./AuthorizationLetter";
 import CompanyForm from "./CompanyForm";
+import JobWorkIssue from "./JobWorkIssue";
 import { useCopyLabels } from "@/hooks/useCopyLabels";
 import { useQueryClient } from "@tanstack/react-query";
 import { tranWtService } from "@/services";
@@ -30,7 +31,7 @@ import { getErrorMessage, toast } from "@/lib/toast";
 import type { TranWt } from "@/types";
 import { formatCompanyAddress } from "@/lib/companyAddress";
 
-type DocumentType = "delivery-challan" | "authorization-letter" | "company-form";
+type DocumentType = "delivery-challan" | "authorization-letter" | "company-form" | "job-work-issue";
 
 export default function GenerateReceiptPage() {
   const [selectedId, setSelectedId] = useState<string>("");
@@ -53,11 +54,14 @@ export default function GenerateReceiptPage() {
   const secondPrintRefAuth = useRef<HTMLIFrameElement>(null);
   const printRefCompany = useRef<HTMLIFrameElement>(null);
   const secondPrintRefCompany = useRef<HTMLIFrameElement>(null);
+  const printRefJobWork = useRef<HTMLIFrameElement>(null);
+  const secondPrintRefJobWork = useRef<HTMLIFrameElement>(null);
 
   const documentCopies = {
     "delivery-challan": { refs: [printRef, secondPrintRef], nodeId: "receipt-printable", filename: "Delivery-Challan" },
     "authorization-letter": { refs: [printRefAuth, secondPrintRefAuth], nodeId: "auth-letter-printable", filename: "Authorization-Letter" },
     "company-form": { refs: [printRefCompany, secondPrintRefCompany], nodeId: "company-form-printable", filename: "Company-Form" },
+    "job-work-issue": { refs: [printRefJobWork, secondPrintRefJobWork], nodeId: "job-work-printable", filename: "Job-Work-Issue" },
   };
   
   const { data: tranWts, isLoading: isListLoading, error: listError } = useTranWts(search.trim() || undefined);
@@ -160,7 +164,7 @@ export default function GenerateReceiptPage() {
     for (const [index, node] of nodes.entries()) {
     await node.ownerDocument.fonts.ready;
     await Promise.all(Array.from(node.querySelectorAll("img")).map((img) => img.decode().catch(() => undefined)));
-    node.style.display = documentType === "company-form" ? "flex" : "block";
+    node.style.display = documentType === "company-form" || documentType === "job-work-issue" ? "flex" : "block";
     node.style.visibility = 'visible';
     node.style.opacity = '1';
 
@@ -178,7 +182,7 @@ export default function GenerateReceiptPage() {
       onclone: (clonedDoc) => {
         const clonedElement = clonedDoc.getElementById(node.id || 'receipt-printable');
         if (clonedElement) {
-          clonedElement.style.display = documentType === "company-form" ? "flex" : "block";
+          clonedElement.style.display = documentType === "company-form" || documentType === "job-work-issue" ? "flex" : "block";
           clonedElement.style.visibility = 'visible';
           clonedElement.style.opacity = '1';
         }
@@ -264,7 +268,7 @@ export default function GenerateReceiptPage() {
         .receipt-copy{position:relative!important;display:block!important;width:210mm;height:297mm;break-inside:avoid;page-break-inside:avoid;break-after:page;page-break-after:always;visibility:visible!important}
         .receipt-copy:last-child{break-after:auto;page-break-after:auto}
         .receipt-copy *{visibility:visible!important}
-        .receipt-copy > #receipt-printable,.receipt-copy > #auth-letter-printable,.receipt-copy > #company-form-printable{position:relative!important;left:auto!important;top:auto!important;margin:0!important}
+        .receipt-copy > #receipt-printable,.receipt-copy > #auth-letter-printable,.receipt-copy > #company-form-printable,.receipt-copy > #job-work-printable{position:relative!important;left:auto!important;top:auto!important;margin:0!important}
       </style></head><body>${nodes.map((node) => `<section class="receipt-copy">${node.outerHTML}</section>`).join("")}</body></html>`;
       document.body.appendChild(frame);
     } catch (error) { setOutputError(error instanceof Error ? error.message : "Could not print copies."); }
@@ -301,7 +305,7 @@ export default function GenerateReceiptPage() {
         <HStack gap={3}>
           <Image src="/icon.png" alt="Challan logo" boxSize="44px" borderRadius="md" />
           <Text fontSize="sm" color="fg.muted">
-            Generate Delivery Challan, Authorization Letter or Company Form
+            Generate Delivery Challan, Authorization Letter, Company Form or Job Work Issue
           </Text>
         </HStack>
       </HStack>
@@ -366,6 +370,7 @@ export default function GenerateReceiptPage() {
                   <option value="delivery-challan">Delivery Challan</option>
                   <option value="authorization-letter">Authorization Letter</option>
                   <option value="company-form">Company Form</option>
+                  <option value="job-work-issue">Job Work Issue</option>
                 </NativeSelect.Field>
 
                 <NativeSelect.Indicator />
@@ -462,6 +467,10 @@ export default function GenerateReceiptPage() {
               <CompanyForm tranWt={tranWt}
                 printRef={index === 0 ? printRefCompany : secondPrintRefCompany} />
             </div>
+            {documentType === "job-work-issue" && <div>
+              <JobWorkIssue tranWt={tranWt} printRef={index === 0 ? printRefJobWork : secondPrintRefJobWork}
+                headerRight={label.name} />
+            </div>}
             </Box>
             ))}
           </>

@@ -13,6 +13,7 @@ import {
   useUpdateChallanFormat,
   useTranWts,
   useTranWt,
+  useStateMasters,
 } from "@/hooks";
 import { ChallanFormat, ChallanFormatInput } from "@/types";
 import { injectAuthorizationTemplate, injectTemplateData } from "../generate-receipt/challanTemplate";
@@ -20,6 +21,7 @@ import { amountInWords } from "@/lib/numberToWords";
 import Link from "next/link";
 import { useCopyLabels } from "@/hooks/useCopyLabels";
 import { formatCompanyAddress, receiptTransaction } from "@/lib/companyAddress";
+import { jobWorkData } from "@/lib/jobWorkData";
 
 /**
  * Challan Format CRUD page — follows the same DataTable + DynamicForm-in-Dialog
@@ -33,6 +35,7 @@ const FORMAT_INFO = {
   DELIVERYFORM: { label: "Delivery Challan", variable: "tranWt", rootId: "receipt-printable" },
   AUTHFORM: { label: "Authorization Letter", variable: "data", rootId: "auth-letter-printable" },
   COMPANYFORM: { label: "Company Form", variable: "tranWt", rootId: "company-form-printable" },
+  JOBWORKFORM: { label: "Job Work Issue", variable: "tranWt", rootId: "job-work-printable" },
 } as const;
 const normalizeFormatId = (id: string) => id.trim().toUpperCase();
 
@@ -44,9 +47,9 @@ function formatFields(editing: boolean): FieldConfig[] {
       type: "text",
       required: true,
       colSpan: 1,
-      placeholder: "DELIVERYFORM / AUTHFORM / COMPANYFORM",
+      placeholder: "DELIVERYFORM / AUTHFORM / COMPANYFORM / JOBWORKFORM",
       disabled: editing,
-      helperText: editing ? "Format ID can't be changed after creation" : "Use DELIVERYFORM, AUTHFORM or COMPANYFORM for receipt generation. IDs are saved in uppercase.",
+      helperText: editing ? "Format ID can't be changed after creation" : "Use DELIVERYFORM, AUTHFORM, COMPANYFORM or JOBWORKFORM for receipt generation. IDs are saved in uppercase.",
     },
     {
       name: "content",
@@ -54,7 +57,7 @@ function formatFields(editing: boolean): FieldConfig[] {
       type: "textarea",
       colSpan: 1,
       placeholder: "<table>...{{fromCompanyDetails.companyName}}...</table>",
-      helperText: "DELIVERYFORM and COMPANYFORM use tranWt; AUTHFORM uses data (including data.partyName). Keep the printable root ID shown in the preview checks.",
+      helperText: "DELIVERYFORM, COMPANYFORM and JOBWORKFORM use tranWt; AUTHFORM uses data (including data.partyName). Keep the printable root ID shown in the preview checks.",
     },
   ];
 }
@@ -72,6 +75,7 @@ export default function ChallanFormatPage() {
   const headerRight = selectedCopyLabel?.name ?? "";
   const dialog = useDisclosure();
   const { data: transactions, isLoading: transactionsLoading, error: transactionsError } = useTranWts();
+  const { data: states } = useStateMasters();
   const { data: transaction, isLoading: transactionLoading, error: transactionError } = useTranWt(
     previewTransactionId ? Number(previewTransactionId) : null
   );
@@ -118,7 +122,8 @@ export default function ChallanFormatPage() {
         regdAddress: formatCompanyAddress(from), centreNo: null,
       },
     };
-    const delivery = { ...(normalizedId === "COMPANYFORM" ? transaction : receiptTransaction(transaction)), headerRight, fontSize: "large" };
+    const delivery = { ...(normalizedId === "JOBWORKFORM" ? jobWorkData(transaction, states, headerRight)
+      : normalizedId === "COMPANYFORM" ? transaction : receiptTransaction(transaction)), headerRight, fontSize: "large" };
     const html = isAuthorization ? injectAuthorizationTemplate(previewContent, authorization)
       : injectTemplateData(previewContent, delivery, {
         varName: "tranWt", logoClass: normalizedId === "COMPANYFORM" ? undefined : "logo-symbol",
@@ -130,7 +135,7 @@ export default function ChallanFormatPage() {
       if (value == null) return placeholder;
       return String(value).replace(/[&<>"']/g, (character) => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" })[character]!);
     });
-  }, [previewContent, transaction, previewTransactionId, headerRight, isAuthorization, normalizedId, previewPartyName]);
+  }, [previewContent, transaction, previewTransactionId, headerRight, isAuthorization, normalizedId, previewPartyName, states]);
 
   const { data, isLoading, error } = useChallanFormats();
   const createFormat = useCreateChallanFormat();
