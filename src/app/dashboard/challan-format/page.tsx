@@ -14,6 +14,7 @@ import {
   useTranWts,
   useTranWt,
   useStateMasters,
+  useMenuAccess,
 } from "@/hooks";
 import { ChallanFormat, ChallanFormatInput } from "@/types";
 import { injectAuthorizationTemplate, injectTemplateData } from "../generate-receipt/challanTemplate";
@@ -74,6 +75,7 @@ export default function ChallanFormatPage() {
   const selectedCopyLabel = copyLabels.find((label) => label.id === copyLabelId) ?? copyLabels[0];
   const headerRight = selectedCopyLabel?.name ?? "";
   const dialog = useDisclosure();
+  const allowed = useMenuAccess("CHALLAN_FORMATS");
   const { data: transactions, isLoading: transactionsLoading, error: transactionsError } = useTranWts();
   const { data: states } = useStateMasters();
   const { data: transaction, isLoading: transactionLoading, error: transactionError } = useTranWt(
@@ -137,18 +139,17 @@ export default function ChallanFormatPage() {
     });
   }, [previewContent, transaction, previewTransactionId, headerRight, isAuthorization, normalizedId, previewPartyName, states]);
 
-  const { data, isLoading, error } = useChallanFormats();
+  const { data, isLoading, error, refetch, isFetching } = useChallanFormats();
   const createFormat = useCreateChallanFormat();
   const updateFormat = useUpdateChallanFormat();
   const deleteFormat = useDeleteChallanFormat();
 
   const columns: ColumnConfig<ChallanFormat>[] = useMemo(
     () => [
-      { key: "id", header: "ID", width: 160 },
+      { key: "id", header: "ID" },
       {
         key: "content",
         header: "Content",
-        width: 400,
         render: (row) => (
           <Text color="fg.muted" lineClamp={1}>
             {row.content || "—"}
@@ -158,7 +159,6 @@ export default function ChallanFormatPage() {
       {
         key: "length",
         header: "Size",
-        width: 100,
         render: (row) => (
           <Badge colorPalette="gray">{(row.content?.length ?? 0).toLocaleString()} chars</Badge>
         ),
@@ -207,17 +207,22 @@ export default function ChallanFormatPage() {
   return (
     <>
       <DataTable<ChallanFormat>
+        title="Challan Format List"
+        onRefresh={() => void refetch()}
+        isRefreshing={isFetching}
         columns={columns}
         data={data}
         rowKey={(row) => row.id}
         isLoading={isLoading}
         error={error instanceof Error ? error.message : null}
-        onEdit={openEdit}
+        onEdit={allowed.edit ? openEdit : undefined}
         onDelete={handleDelete}
         headerActions={
-          <Button size="sm" onClick={openCreate}>
-            <LuPlus /> New Format
-          </Button>
+          allowed.add && (
+            <Button size="sm" onClick={openCreate}>
+              <LuPlus /> New Format
+            </Button>
+          )
         }
       />
 
@@ -279,7 +284,7 @@ export default function ChallanFormatPage() {
                     </Text>}
                   </Box>}
                   {transactionLoading && <Text mt={2} role="status">Loading preview data...</Text>}
-                  {(transactionsError || transactionError) && <Text mt={2} color="red.600" role="alert">Could not load preview data. Please try again.</Text>}
+                  {(transactionsError || transactionError) && <Text mt={2} color="fg.error" role="alert">Could not load preview data. Please try again.</Text>}
                 </Box>
                 <Grid templateColumns={{ base: "1fr", xl: "minmax(320px, 1fr) minmax(0, 2fr)" }} gap={6}>
                 <Box

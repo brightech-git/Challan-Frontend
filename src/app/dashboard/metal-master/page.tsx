@@ -1,16 +1,15 @@
 "use client";
 
 import { useMemo, useState } from "react";
-import { Badge, Button, Dialog, Portal, useDisclosure } from "@chakra-ui/react";
-import { LuPlus } from "react-icons/lu";
 import { DataTable } from "@/components/table";
 import { ColumnConfig } from "@/components/table/types";
-import { DynamicForm, FieldConfig, FormValues } from "@/components/form";
-import { useCreateMetalMast, useMetalMasts, useUpdateMetalMast } from "@/hooks";
+import { FieldConfig, FormValues } from "@/components/form";
+import { MasterLayout, StatusBadge, useMasterForm } from "@/components/master";
+import { useCreateMetalMast, useMenuAccess, useMetalMasts, useUpdateMetalMast } from "@/hooks";
 import { MetalMast, MetalMastInput } from "@/types";
 
 /**
- * Metal Master CRUD page — follows the same DataTable + DynamicForm-in-Dialog
+ * Metal Master CRUD page — follows the same MasterLayout + DataTable
  * shape as Company/Users. Note the backend has no delete endpoint for
  * metals (see metalMastService), so deactivating a metal is done via the
  * "Active" checkbox on edit rather than a delete action — DataTable's
@@ -38,41 +37,44 @@ const metalFields: FieldConfig[] = [
 
 export default function MetalMasterPage() {
   const [search, setSearch] = useState("");
-  const [editing, setEditing] = useState<MetalMast | null>(null);
-  const dialog = useDisclosure();
+  const form = useMasterForm<MetalMast>();
+  const { editing } = form;
+  const allowed = useMenuAccess("METAL_MASTER");
 
-  const { data, isLoading, error } = useMetalMasts(search || undefined);
+  const { data, isLoading, error, refetch, isFetching } = useMetalMasts(search || undefined);
   const createMetal = useCreateMetalMast();
   const updateMetal = useUpdateMetalMast();
 
   const columns: ColumnConfig<MetalMast>[] = useMemo(
     () => [
-      { key: "metalId", header: "ID", width: 80 },
-      { key: "metalName", header: "Name", width: 200 },
-      { key: "tType", header: "Type", width: 100 },
-      { key: "displayOrder", header: "Order", width: 100 },
+      { key: "metalId", header: "ID" },
+      { key: "metalName", header: "Name" },
+      { key: "tType", header: "Type" },
+      { key: "displayOrder", header: "Order" },
       {
         key: "active",
         header: "Active",
-        width: 100,
         render: (row) => (
-          <Badge colorPalette={row.active ? "green" : "gray"}>
-            {row.active ? "Active" : "Inactive"}
-          </Badge>
+          <StatusBadge active={row.active} />
         ),
       },
     ],
     []
   );
 
-  const openCreate = () => {
-    setEditing(null);
-    dialog.setOpen(true);
+  const clearErrors = () => {
+    createMetal.reset();
+    updateMetal.reset();
   };
 
   const openEdit = (row: MetalMast) => {
-    setEditing(row);
-    dialog.setOpen(true);
+    clearErrors();
+    form.edit(row);
+  };
+
+  const exit = () => {
+    clearErrors();
+    form.reset();
   };
 
   const handleSubmit = async (values: FormValues) => {
@@ -94,12 +96,26 @@ export default function MetalMasterPage() {
     } else {
       await createMetal.mutateAsync(input);
     }
-    dialog.setOpen(false);
+    form.reset();
   };
 
   return (
-    <>
+    <MasterLayout
+      title="Metal Master"
+      version={form.version}
+      fields={metalFields}
+      defaultValues={editing ?? { active: true }}
+      editingName={editing?.metalName}
+      canAdd={allowed.add}
+      onSubmit={handleSubmit}
+      onExit={exit}
+      isSubmitting={createMetal.isPending || updateMetal.isPending}
+      formError={createMetal.error?.message ?? updateMetal.error?.message}
+    >
       <DataTable<MetalMast>
+        title="Metal List"
+        onRefresh={() => void refetch()}
+        isRefreshing={isFetching}
         columns={columns}
         data={data}
         rowKey={(row) => row.metalId}
@@ -108,45 +124,8 @@ export default function MetalMasterPage() {
         searchValue={search}
         onSearchChange={setSearch}
         searchPlaceholder="Search metals..."
-        onEdit={openEdit}
-        headerActions={
-          <Button size="sm" onClick={openCreate}>
-            <LuPlus /> New Metal
-          </Button>
-        }
+        onEdit={allowed.edit ? openEdit : undefined}
       />
-
-      <Dialog.Root
-        open={dialog.open}
-        onOpenChange={(details) => dialog.setOpen(details.open)}
-        size="lg"
-      >
-        <Portal>
-          <Dialog.Backdrop />
-          <Dialog.Positioner>
-            <Dialog.Content>
-              <Dialog.Header>
-                <Dialog.Title>{editing ? "Edit Metal" : "New Metal"}</Dialog.Title>
-              </Dialog.Header>
-              <Dialog.Body pb={6}>
-                <DynamicForm
-                  fields={metalFields}
-                  defaultValues={editing ?? { active: true }}
-                  onSubmit={handleSubmit}
-                  onCancel={() => dialog.setOpen(false)}
-                  isSubmitting={createMetal.isPending || updateMetal.isPending}
-                  formError={
-                    (createMetal.error as Error | undefined)?.message ??
-                    (updateMetal.error as Error | undefined)?.message ??
-                    null
-                  }
-                  submitLabel={editing ? "Save changes" : "Create metal"}
-                />
-              </Dialog.Body>
-            </Dialog.Content>
-          </Dialog.Positioner>
-        </Portal>
-      </Dialog.Root>
-    </>
+    </MasterLayout>
   );
 }

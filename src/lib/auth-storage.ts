@@ -20,7 +20,9 @@ function readUser(): AuthUser | null {
   try {
     const raw = window.localStorage.getItem(STORAGE_KEY);
     if (!raw) return null;
-    return JSON.parse(raw) as AuthUser;
+    const user = JSON.parse(raw) as AuthUser;
+    // Sessions saved before logins returned access rights must sign in again.
+    return user.adminAccess ? user : null;
   } catch {
     return null;
   }

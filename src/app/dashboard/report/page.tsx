@@ -16,7 +16,7 @@ import {
 import { LuFileSpreadsheet, LuFileText, LuPrinter } from "react-icons/lu";
 import { DataTable } from "@/components/table";
 import { ColumnConfig } from "@/components/table/types";
-import { useTranWtsByDateRange } from "@/hooks";
+import { useMenuAccess, useTranWtsByDateRange } from "@/hooks";
 import { TranWt } from "@/types";
 import {
   ALL_COLUMN_KEYS,
@@ -57,6 +57,7 @@ const actionLabel: Record<ExportAction, string> = {
 };
 
 export default function ReportPage() {
+  const allowed = useMenuAccess("TRANSACTION_REPORT");
   const [fromDate, setFromDate] = useState(defaultFromDate);
   const [toDate, setToDate] = useState(defaultToDate);
 
@@ -80,10 +81,9 @@ export default function ReportPage() {
         key: col.key,
         header: col.label,
         align: col.align,
-        width: col.key === "description" || col.key === "toCompany" ? 220 : 130,
         render: (row: TranWt) =>
           col.key === "total" ? (
-            <Text fontWeight="semibold" color="brand.700" _dark={{ color: "brand.300" }}>
+            <Text fontWeight="semibold" color="brand.fg">
               {col.getValue(row) || "—"}
             </Text>
           ) : (
@@ -146,12 +146,11 @@ export default function ReportPage() {
         wrap="wrap"
         gap={4}
         p={3}
-        mb={6}
+        mb={4}
         borderWidth="1px"
-        borderColor="brand.100"
-        _dark={{ borderColor: "brand.900", bg: "gray.900" }}
-        borderRadius="lg"
-        bg="brand.50"
+        borderRadius="xl"
+        bg="bg.panel"
+        boxShadow="card"
         className="no-print"
       >
         <HStack gap={3} wrap="nowrap" align="flex-end">
@@ -188,25 +187,31 @@ export default function ReportPage() {
         </HStack>
 
         <HStack gap={2}>
-          <Button size="sm" colorPalette="brand" onClick={() => openColumnPicker("print")}>
-            <LuPrinter /> Print
-          </Button>
-          <Button
-            size="sm"
-            variant="outline"
-            colorPalette="red"
-            onClick={() => openColumnPicker("pdf")}
-          >
-            <LuFileText /> PDF
-          </Button>
-          <Button
-            size="sm"
-            variant="outline"
-            colorPalette="secondary"
-            onClick={() => openColumnPicker("excel")}
-          >
-            <LuFileSpreadsheet /> Excel
-          </Button>
+          {allowed.print && (
+            <>
+              <Button size="sm" colorPalette="brand" onClick={() => openColumnPicker("print")}>
+                <LuPrinter /> Print
+              </Button>
+              <Button
+                size="sm"
+                variant="outline"
+                colorPalette="red"
+                onClick={() => openColumnPicker("pdf")}
+              >
+                <LuFileText /> PDF
+              </Button>
+            </>
+          )}
+          {allowed.excel && (
+            <Button
+              size="sm"
+              variant="outline"
+              colorPalette="secondary"
+              onClick={() => openColumnPicker("excel")}
+            >
+              <LuFileSpreadsheet /> Excel
+            </Button>
+          )}
         </HStack>
       </HStack>
       <div className="no-print">
@@ -264,7 +269,7 @@ export default function ReportPage() {
           <Dialog.Backdrop />
           <Dialog.Positioner>
             <Dialog.Content>
-              <Dialog.Header borderBottomWidth="1px" borderBottomColor="brand.100">
+              <Dialog.Header>
                 <Dialog.Title>
                   Choose columns to {pendingAction ? actionLabel[pendingAction].toLowerCase() : ""}
                 </Dialog.Title>

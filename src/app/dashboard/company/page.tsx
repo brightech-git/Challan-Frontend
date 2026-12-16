@@ -12,6 +12,7 @@ import {
   useDeleteCompany,
   useUpdateCompany,
   useStateMasters,
+  useMenuAccess,
 } from "@/hooks";
 import { Company, CompanyInput } from "@/types";
 
@@ -58,6 +59,7 @@ export default function CompanyPage() {
   const [search, setSearch] = useState("");
   const [editing, setEditing] = useState<Company | null>(null);
   const dialog = useDisclosure();
+  const allowed = useMenuAccess("COMPANY_MASTER");
 
   const { data, isLoading, error } = useCompanies({ search: search || undefined });
   const { data: states, isLoading: isStatesLoading, error: statesError } = useStateMasters();
@@ -80,40 +82,38 @@ export default function CompanyPage() {
 
   const columns: ColumnConfig<Company>[] = useMemo(
     () => [
-      { key: "companyId", header: "ID", width: 90 },
-      { key: "companyName", header: "Name", width: 200 },
-      { key: "address1", header: "Address Line 1", width: 220 },
-      { key: "address2", header: "Address Line 2", width: 220 },
-      { key: "area", header: "Area", width: 160 },
-      { key: "city", header: "City", width: 160 },
+      { key: "companyId", header: "ID" },
+      { key: "companyName", header: "Name" },
+      { key: "address1", header: "Address Line 1" },
+      { key: "address2", header: "Address Line 2" },
+      { key: "area", header: "Area" },
+      { key: "city", header: "City" },
       {
         key: "companyType",
         header: "Type",
-        width: 90,
         render: (row) => (
           <Badge colorPalette={row.companyType === "FROM" ? "purple" : row.companyType === "TO" ? "cyan" : "green"}>
             {row.companyType}
           </Badge>
         ),
       },
-      { key: "gstNo", header: "GST No", width: 150 },
-      { key: "cinNo", header: "CIN No", width: 200 },
+      { key: "gstNo", header: "GST No" },
+      { key: "cinNo", header: "CIN No" },
       {
-        key: "stateId", header: "State Code", width: 100,
+        key: "stateId", header: "State Code",
         render: (row) => row.stateId != null
           ? states?.find((state) => Number(state.stateCode) === row.stateId)?.stateCode ?? String(row.stateId).padStart(2, "0")
           : "—",
       },
       {
-        key: "stateName", header: "State", width: 180,
+        key: "stateName", header: "State",
         render: (row) => states?.find((state) => Number(state.stateCode) === row.stateId)?.stateName ?? "—",
       },
-      { key: "phone", header: "Phone", width: 130 },
-      { key: "email", header: "Email", width: 200 },
+      { key: "phone", header: "Phone" },
+      { key: "email", header: "Email" },
       {
         key: "active",
         header: "Active",
-        width: 90,
         render: (row) => (
           <Badge colorPalette={row.active ? "green" : "gray"}>
             {row.active ? "Active" : "Inactive"}
@@ -124,12 +124,19 @@ export default function CompanyPage() {
     [states]
   );
 
+  const clearErrors = () => {
+    createCompany.reset();
+    updateCompany.reset();
+  };
+
   const openCreate = () => {
+    clearErrors();
     setEditing(null);
     dialog.setOpen(true);
   };
 
   const openEdit = (row: Company) => {
+    clearErrors();
     setEditing(row);
     dialog.setOpen(true);
   };
@@ -179,12 +186,14 @@ export default function CompanyPage() {
         searchValue={search}
         onSearchChange={setSearch}
         searchPlaceholder="Search companies..."
-        onEdit={openEdit}
+        onEdit={allowed.edit ? openEdit : undefined}
         onDelete={handleDelete}
         headerActions={
-          <Button size="sm" onClick={openCreate}>
-            <LuPlus /> New Company
-          </Button>
+          allowed.add && (
+            <Button size="sm" onClick={openCreate}>
+              <LuPlus /> New Company
+            </Button>
+          )
         }
       />
 
@@ -202,7 +211,7 @@ export default function CompanyPage() {
               </Dialog.Header>
               <Dialog.Body pb={6}>
                 {statesError && (
-                  <Text color="red.600" mb={4} role="alert">
+                  <Text color="fg.error" mb={4} role="alert">
                     Could not load states. {statesError instanceof Error ? statesError.message : "Please try again."}
                   </Text>
                 )}

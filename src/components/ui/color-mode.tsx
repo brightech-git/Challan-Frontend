@@ -98,12 +98,15 @@ export const ColorModeButton = (props: Omit<IconButtonProps, "aria-label">) => {
     return <Skeleton boxSize="8" borderRadius="md" />;
   }
 
+  const label = colorMode === "dark" ? "Switch to light theme" : "Switch to dark theme";
+
   return (
     <IconButton
       onClick={toggleColorMode}
-      variant="ghost"
+      variant="outline"
       size="sm"
-      aria-label="Toggle color mode"
+      aria-label={label}
+      title={label}
       {...props}
     >
       {colorMode === "dark" ? <LuSun /> : <LuMoon />}

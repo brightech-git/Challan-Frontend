@@ -1,7 +1,7 @@
 /* print.css — styling for the hidden #report-print-table, shown only under
    @media print. Palette matches the PDF/Excel exports and the app's brand
-   theme (src/theme/colors.ts: brand.600 #2563eb header, brand.50/100 tints,
-   brand.900 for text accents) so all outputs read as one consistent report. */
+   original blue (#2563eb header, light blue tints,
+   navy text accents) so all outputs read as one consistent report. */
 
 .report-print-only {
   display: none;

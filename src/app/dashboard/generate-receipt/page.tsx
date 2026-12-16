@@ -8,7 +8,6 @@ import {
   Center,
   HStack,
   IconButton,
-  Image,
   Input,
   Portal,
   NativeSelect,
@@ -18,7 +17,7 @@ import {
   createListCollection,
 } from "@chakra-ui/react";
 import { LuDownload, LuPrinter } from "react-icons/lu";
-import { useTranWt, useTranWts } from "@/hooks";
+import { useMenuAccess, useTranWt, useTranWts } from "@/hooks";
 import { amountInWords } from "@/lib/numberToWords";
 import DeliveryChallan from "./DeliveryChallan";
 import AuthorizationLetter from "./AuthorizationLetter";
@@ -43,6 +42,7 @@ export default function GenerateReceiptPage() {
   const [outputError, setOutputError] = useState("");
   const [partyDraft, setPartyDraft] = useState<{ id: number; value: string } | null>(null);
   const [savingParty, setSavingParty] = useState(false);
+  const allowed = useMenuAccess("RECEIPT_GENERATION");
   const partySaveRef = useRef<Promise<boolean> | null>(null);
   const queryClient = useQueryClient();
   const { labels } = useCopyLabels();
@@ -297,22 +297,10 @@ export default function GenerateReceiptPage() {
 
   return (
     <>
-      <HStack
-        justify="space-between"
-        mb={6}
-        className="no-print"
-      >
-        <HStack gap={3}>
-          <Image src="/icon.png" alt="Challan logo" boxSize="44px" borderRadius="md" />
-          <Text fontSize="sm" color="fg.muted">
-            Generate Delivery Challan, Authorization Letter, Company Form or Job Work Issue
-          </Text>
-        </HStack>
-      </HStack>
-
       <Stack gap={5}>
 
-        <HStack gap={3} align="flex-end" flexWrap="wrap" className="no-print">
+        <HStack gap={3} align="flex-end" flexWrap="wrap" className="no-print"
+          p={4} borderWidth="1px" borderRadius="xl" bg="bg.panel" boxShadow="card">
           <Box flex="1" minW="240px">
             <Combobox.Root
               disabled={savingParty || isDownloading}
@@ -339,7 +327,7 @@ export default function GenerateReceiptPage() {
                 <Combobox.Positioner>
                   <Combobox.Content maxH="280px" overflowY="auto">
                     {isListLoading ? <Text p={3}>Loading transactions...</Text> : listError ? (
-                      <Text p={3} color="red.600" role="alert">Could not load transactions.</Text>
+                      <Text p={3} color="fg.error" role="alert">Could not load transactions.</Text>
                     ) : options.length ? options.map((option) => (
                       <Combobox.Item key={option.value} item={option}>
                         <Combobox.ItemText>{option.label}</Combobox.ItemText>
@@ -382,25 +370,23 @@ export default function GenerateReceiptPage() {
                 <Text asChild fontSize="sm" fontWeight="medium" display="block" mb={1}><label htmlFor="party-name">Party Name</label></Text>
                 <HStack gap={2}>
                   <Input id="party-name" placeholder="Enter authorised person's name" value={partyName}
-                    disabled={!tranWt || savingParty || isDownloading}
+                    disabled={!allowed.edit || !tranWt || savingParty || isDownloading}
                     onChange={(event) => { if (tranWt) setPartyDraft({ id: tranWt.id, value: event.target.value }); setOutputError(""); }}
                     onKeyDown={(event) => { if (event.key === "Enter") { event.preventDefault(); void savePartyName(); } }} />
-                  <Button size="sm" colorPalette="blue" loading={savingParty} disabled={!partyChanged || isDownloading}
-                    onClick={() => { void savePartyName(); }}>Save</Button>
+                  {allowed.edit && <Button size="sm" colorPalette="blue" loading={savingParty} disabled={!partyChanged || isDownloading}
+                    onClick={() => { void savePartyName(); }}>Save</Button>}
                 </HStack>
                  {/* <Text fontSize="xs" color="fg.muted" mt={1}>Press Enter or Save. Print/PDF also saves this name.</Text> */}
               </Box>
             )}
 
-            <HStack gap={2}>
+            {allowed.print && <HStack gap={2}>
               <IconButton
                 aria-label="Print"
                 title="Print"
                 onClick={handlePrint}
                 disabled={!tranWt || !copyLabels.length || isDownloading || savingParty}
-                variant="ghost"
-                color="gray.800"
-                _dark={{ color: "gray.100" }}
+                variant="outline"
               >
                 <LuPrinter size={20} />
               </IconButton>
@@ -411,17 +397,15 @@ export default function GenerateReceiptPage() {
                 onClick={handleDownloadPdf}
                 disabled={!tranWt || !copyLabels.length || isDownloading || savingParty}
                 loading={isDownloading}
-                variant="ghost"
-                color="gray.800"
-                _dark={{ color: "gray.100" }}
+                variant="outline"
               >
                 <LuDownload size={20} />
               </IconButton>
-            </HStack>
+            </HStack>}
           </HStack>
 
         <Text className="no-print" fontSize="sm" color="fg.muted">{copyLabels.length ? `Print and PDF include: ${copyLabels.map((label) => label.name).join(" / ")}` : "Add copy labels in Copy Labels to print or download."}</Text>
-        {outputError && <Text role="alert" color="red.600" className="no-print">{outputError}</Text>}
+        {outputError && <Text role="alert" color="fg.error" className="no-print">{outputError}</Text>}
         {!selectedId && (
           <Text
             color="fg.muted"
@@ -444,7 +428,7 @@ export default function GenerateReceiptPage() {
         {tranWt && (
           <>
             {copyLabels.map((label, index) => (
-            <Box key={label.id}>
+            <Box key={label.id} overflowX="auto">
             <Text className="no-print" fontWeight="semibold" mb={2}>{label.name}</Text>
             <div style={{ display: documentType === "delivery-challan" ? "block" : "none" }}>
               <DeliveryChallan

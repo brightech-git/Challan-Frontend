@@ -3,6 +3,8 @@
 import { useLayoutEffect, useRef, useState } from "react";
 import { LuX } from "react-icons/lu";
 import { Box, Button, Input, Stack, Table, Text } from "@chakra-ui/react";
+import { FitContent } from "@/components/table";
+import { useMenuAccess } from "@/hooks";
 import { logisticsSheetService, tranWtService } from "@/services";
 import { getErrorMessage, toast } from "@/lib/toast";
 import { useQueryClient } from "@tanstack/react-query";
@@ -91,6 +93,8 @@ export default function LogisticsPage() {
     );
 
   const loadedRows = rows.filter((row) => row.transaction);
+
+  const allowed = useMenuAccess("LOGISTICS_CREATE");
 
   const saveAll = async () => {
     if (savingAllRef.current || pending.current.size) return;
@@ -248,17 +252,15 @@ export default function LogisticsPage() {
       </Text>
       <Box
         borderWidth="1px"
-        borderColor="border.emphasized"
-        borderRadius="sm"
+        borderRadius="xl"
+        boxShadow="card"
         overflowX="auto"
         bg="bg.panel"
       >
         <Table.Root
           size="sm"
           width="100%"
-          minW="1080px"
-          tableLayout="fixed"
-          fontSize="11px"
+          fontSize="12px"
           css={{
             "& th, & td": {
               padding: "3px 7px",
@@ -270,21 +272,21 @@ export default function LogisticsPage() {
             },
             "& th:last-child, & td:last-child": { borderRight: 0 },
             "& th": {
-              background: "bg.muted",
-              fontSize: "10px",
+              background: "tableHeaderBg",
+              fontSize: "11px",
               fontWeight: 600,
               textTransform: "uppercase",
               whiteSpace: "nowrap",
               letterSpacing: "0.02em",
             },
             "& tbody tr:nth-of-type(even) td": { background: "bg.subtle" },
-            "& tbody tr:hover td": { background: "bg.muted" },
+            "& tbody tr:hover td": { background: "brandTint" },
             "& input": {
-              height: "25px",
-              minWidth: 0,
+              height: "27px",
+              minWidth: "90px",
               paddingInline: "5px",
-              fontSize: "11px",
-              borderRadius: "2px",
+              fontSize: "12px",
+              borderRadius: "5px",
               background: "bg.panel",
             },
             "& input[type=number]": {
@@ -324,21 +326,6 @@ export default function LogisticsPage() {
                       : index >= 7
                         ? "right"
                         : "left"
-                  }
-                  width={
-                    [
-                      "3%",
-                      "8%",
-                      "8%",
-                      "15%",
-                      "15%",
-                      "20%",
-                      "9%",
-                      "7%",
-                      "6%",
-                      "6%",
-                      "3%",
-                    ][index]
                   }
                 >
                   {label}
@@ -403,19 +390,19 @@ export default function LogisticsPage() {
                 </Table.Cell>
                 <Table.Cell whiteSpace="nowrap">{row.date || "—"}</Table.Cell>
                 <Table.Cell>
-                  <Text truncate title={row.from}>
+                  <FitContent>
                     {row.from || "—"}
-                  </Text>
+                  </FitContent>
                 </Table.Cell>
                 <Table.Cell>
-                  <Text truncate title={row.to}>
+                  <FitContent>
                     {row.to || "—"}
-                  </Text>
+                  </FitContent>
                 </Table.Cell>
                 <Table.Cell>
-                  <Text truncate title={row.area}>
+                  <FitContent>
                     {row.area || "—"}
-                  </Text>
+                  </FitContent>
                 </Table.Cell>
                 <Table.Cell>
                   <Input
@@ -516,20 +503,23 @@ export default function LogisticsPage() {
         </Table.Root>
       </Box>
       <Box display="flex" justifyContent="flex-end" alignItems="center" gap={3}>
-        <Button
-          size="sm"
-          loading={savingAll}
-          disabled={!loadedRows.length || rows.some((row) => row.loading)}
-          onClick={() => {
-            void saveAll();
-          }}
-        >
-          Save All{loadedRows.length ? ` (${loadedRows.length})` : ""}
-        </Button>
+        {allowed.add && (
+          <Button
+            size="sm"
+            loading={savingAll}
+            disabled={!loadedRows.length || rows.some((row) => row.loading)}
+            onClick={() => {
+              void saveAll();
+            }}
+          >
+            Save All{loadedRows.length ? ` (${loadedRows.length})` : ""}
+          </Button>
+        )}
       </Box>
       <Text fontSize="xs" color="fg.muted">
-        Save All creates one logistics sheet group. Unsaved entries remain only
-        until you leave or refresh.
+        {allowed.add
+          ? "Save All creates one logistics sheet group. Unsaved entries remain only until you leave or refresh."
+          : "Your role can look up challans here but can't save sheets."}
       </Text>
     </Stack>
   );

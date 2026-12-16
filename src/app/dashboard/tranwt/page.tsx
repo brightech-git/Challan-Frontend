@@ -34,6 +34,7 @@ import {
   useMetalMasts,
   useTranWts,
   useUpdateTranWt,
+  useMenuAccess,
 } from "@/hooks";
 import { Company, TranType, TranWt, TranWtInput } from "@/types";
 import { tranWtService } from "@/services";
@@ -151,6 +152,7 @@ export default function TranWtPage() {
   const [formError, setFormError] = useState<string | null>(null);
   const [savedTransaction, setSavedTransaction] = useState<{ id: number; action: "created" | "updated" } | null>(null);
   const dialog = useDisclosure();
+  const allowed = useMenuAccess("TRANSACTION_ENTRIES");
   const headerDialog = useDisclosure();
   const header2Dialog = useDisclosure();
   const [newHeader, setNewHeader] = useState("");
@@ -192,7 +194,7 @@ export default function TranWtPage() {
     header2Dialog.setOpen(false);
   };
 
-  const { data, isLoading, error } = useTranWts(search || undefined);
+  const { data, isLoading, error, refetch, isFetching } = useTranWts(search || undefined);
   // Fetch the active company list unfiltered and split it by companyType
   // client-side — the backend's /company/active doesn't reliably honor the
   // companyType query param (it was seen returning every active company
@@ -244,47 +246,40 @@ export default function TranWtPage() {
 
   const columns: ColumnConfig<TranWt>[] = useMemo(
     () => [
-      { key: "id", header: "ID", width: 70 },
+      { key: "id", header: "ID" },
       {
         key: "tranDate",
         header: "Date",
-        width: 110,
         render: (row) => (row.tranDate ? new Date(row.tranDate).toLocaleDateString() : "—"),
       },
       {
         key: "fromCompanyId",
         header: "From",
-        width: 160,
         render: (row) => row.fromCompanyName ?? row.fromCompanyDetails?.companyName ?? row.fromCompanyId,
       },
       {
         key: "toCompanyId",
         header: "To",
-        width: 160,
         render: (row) => row.toCompanyName ?? row.toCompanyDetails?.companyName ?? row.toCompanyId,
       },
       {
         key: "metalId",
         header: "Metal",
-        width: 100,
         render: (row) => row.metalName ?? row.metalId ?? "—",
       },
       {
         key: "netWt",
         header: "Net Wt",
-        width: 100,
         render: (row) => (row.netWt != null ? money(row.netWt) : "—"),
       },
       {
         key: "value",
         header: "Value",
-        width: 120,
         render: (row) => (row.value != null ? money(row.value) : "—"),
       },
       {
         key: "total",
         header: "Total",
-        width: 130,
         render: (row) => (
           <Text fontWeight="semibold">{row.total != null ? money(row.total) : "—"}</Text>
         ),
@@ -464,6 +459,9 @@ export default function TranWtPage() {
     <>
       {isLoadingDetail && <Text role="status" mb={2}>Loading transaction details...</Text>}
       <DataTable<TranWt>
+        title="Transaction List"
+        onRefresh={() => void refetch()}
+        isRefreshing={isFetching}
         columns={columns}
         data={data}
         rowKey={(row) => row.id}
@@ -472,12 +470,14 @@ export default function TranWtPage() {
         searchValue={search}
         onSearchChange={setSearch}
         searchPlaceholder="Search transactions..."
-        onEdit={openEdit}
+        onEdit={allowed.edit ? openEdit : undefined}
         onDelete={handleDelete}
         headerActions={
-          <Button size="sm" onClick={openCreate}>
-            <LuPlus /> New Transaction
-          </Button>
+          allowed.add && (
+            <Button size="sm" onClick={openCreate}>
+              <LuPlus /> New Transaction
+            </Button>
+          )
         }
       />
 
@@ -502,7 +502,7 @@ export default function TranWtPage() {
                   autoComplete="off"
                 >
                 <Stack gap={5}>
-                  <Grid templateColumns="repeat(4, 1fr)" gap={4}>
+                  <Grid templateColumns={{ base: "minmax(0, 1fr)", sm: "repeat(2, minmax(0, 1fr))", lg: "repeat(4, 1fr)" }} gap={4}>
                     <GridItem colSpan={1}>
                       <Field.Root required>
                         <Field.Label>
@@ -596,7 +596,7 @@ export default function TranWtPage() {
                       </Field.Root>
                     </GridItem>
 
-                    <GridItem colSpan={2}>
+                    <GridItem colSpan={{ base: 1, sm: 2 }}>
                       <Field.Root>
                         <Field.Label>Description</Field.Label>
                         <Input
@@ -717,7 +717,7 @@ export default function TranWtPage() {
                       </Field.Root>
                     </GridItem>
                     {(["header1", "header2"] as const).map((key) => (
-                      <GridItem key={key} colSpan={2}>
+                      <GridItem key={key} colSpan={{ base: 1, sm: 2 }}>
                         <Field.Root>
                           <Field.Label>{key === "header1" ? "Header 1" : "Header 2"}</Field.Label>
                           <Box position="relative" ref={openHeaderDropdown === key ? headerDropdownRef : undefined} width="100%">
@@ -770,33 +770,37 @@ export default function TranWtPage() {
                                     >
                                       {"headerName1" in h ? h.headerName1 : h.headerName2}
                                     </Text>
-                                    <Button
-                                      size="xs"
-                                      variant="ghost"
-                                      colorPalette="red"
-                                      onClick={(e) => {
-                                        e.stopPropagation();
-                                        key === "header1" ? deleteHeader1.mutate(h.sno) : deleteHeader2.mutate(h.sno);
-                                      }}
-                                    >
-                                      <LuTrash2 />
-                                    </Button>
+                                    {allowed.del && (
+                                      <Button
+                                        size="xs"
+                                        variant="ghost"
+                                        colorPalette="red"
+                                        onClick={(e) => {
+                                          e.stopPropagation();
+                                          key === "header1" ? deleteHeader1.mutate(h.sno) : deleteHeader2.mutate(h.sno);
+                                        }}
+                                      >
+                                        <LuTrash2 />
+                                      </Button>
+                                    )}
                                   </HStack>
                                 ))}
-                                <HStack
-                                  px={3}
-                                  py={2}
-                                  cursor="pointer"
-                                  color="blue.500"
-                                  _hover={{ bg: "bg.muted" }}
-                                  onClick={() => {
-                                    setOpenHeaderDropdown(null);
-                                    key === "header1" ? headerDialog.setOpen(true) : header2Dialog.setOpen(true);
-                                  }}
-                                >
-                                  <LuPlus />
-                                  <Text fontSize="sm">Create Header</Text>
-                                </HStack>
+                                {allowed.add && (
+                                  <HStack
+                                    px={3}
+                                    py={2}
+                                    cursor="pointer"
+                                    color="brand.fg"
+                                    _hover={{ bg: "bg.muted" }}
+                                    onClick={() => {
+                                      setOpenHeaderDropdown(null);
+                                      key === "header1" ? headerDialog.setOpen(true) : header2Dialog.setOpen(true);
+                                    }}
+                                  >
+                                    <LuPlus />
+                                    <Text fontSize="sm">Create Header</Text>
+                                  </HStack>
+                                )}
                               </Box>
                             )}
                           </Box>

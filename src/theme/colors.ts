@@ -1,27 +1,29 @@
 /**
- * Brand color scales, generated from the two brand colors:
- *   primary (brand)  #2563EB
- *   secondary        #0F766E
+ * Brand color scales, matched to the Saving Scheme app's default
+ * "Ocean command" preset so both products share one look:
+ *   primary (brand)  #2f67ff
+ *   accent tint      #eaf1ff  (brand.100)
+ *   deep navy        #0d1730  (brand.950)
  *
- * Both scales anchor the exact brand hex at the 600 step (matching
- * Chakra's own convention — e.g. their default blue.600 is also the
- * "base" shade), with 50 the lightest tint and 950 the darkest shade.
- * Referenced as colorPalette="brand" / colorPalette="secondary" anywhere
- * in the app (buttons, badges, spinners, etc.) and in the semantic
- * tokens in ./system.ts.
+ * Both scales anchor the base hex at the 600 step (Chakra's own
+ * convention). `brand` also replaces Chakra's built-in "blue" in
+ * ./system.ts, so colorPalette="blue" and "brand" are the same color.
+ *
+ * Keep these as hex: html2canvas (receipt PDF download) can't parse
+ * oklch() or color-mix().
  */
 export const brandColors = {
-  50: { value: "#f2f6fe" },
-  100: { value: "#e0e9fc" },
-  200: { value: "#bed0f9" },
-  300: { value: "#92b1f5" },
-  400: { value: "#628ff1" },
-  500: { value: "#3f76ed" },
-  600: { value: "#2563eb" }, // primary
-  700: { value: "#1e51c1" },
-  800: { value: "#183f96" },
-  900: { value: "#112e6c" },
-  950: { value: "#0b1e46" },
+  50: { value: "#f5f8ff" },
+  100: { value: "#eaf1ff" },
+  200: { value: "#d0deff" },
+  300: { value: "#a6c0ff" },
+  400: { value: "#6594fa" },
+  500: { value: "#4a7dff" },
+  600: { value: "#2f67ff" }, // primary
+  700: { value: "#1f52e0" },
+  800: { value: "#1c44b5" },
+  900: { value: "#1a3272" },
+  950: { value: "#0d1730" },
 };
 
 export const secondaryColors = {

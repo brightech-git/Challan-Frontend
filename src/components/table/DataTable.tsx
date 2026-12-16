@@ -3,17 +3,24 @@
 import { ReactNode, useMemo, useRef, useState } from "react";
 import {
   Box,
+  Button,
   Center,
   HStack,
   IconButton,
   Input,
   InputGroup,
+  NativeSelect,
   Spinner,
   Table,
   Text,
 } from "@chakra-ui/react";
-import { LuPencil, LuSearch, LuTrash2 } from "react-icons/lu";
+import { LuChevronLeft, LuChevronRight, LuDownload, LuPencil, LuRotateCcw, LuSearch, LuTrash2 } from "react-icons/lu";
+import { FitContent } from "./FitContent";
 import { ColumnConfig } from "./types";
+
+const MIN_COLUMN_WIDTH = 40;
+/** Marks the pinned Actions column, which other columns scroll under. */
+const ACTIONS_EDGE = "-1px 0 0 var(--chakra-colors-border), -6px 0 8px -6px rgba(17, 24, 38, 0.18)";
 
 export interface DataTableProps<T> {
   columns: ColumnConfig<T>[];
@@ -33,12 +40,19 @@ export interface DataTableProps<T> {
   extraActions?: (row: T) => ReactNode;
   /** Rendered on the right of the search row (e.g. a "New X" button). Shows even without a search box. */
   headerActions?: ReactNode;
+  /** Shown with the record count. Also adds the S.No column and paging. */
+  title?: string;
+  /** Adds a Fetch button that reloads the list. */
+  onRefresh?: () => void;
+  isRefreshing?: boolean;
 }
+
+const PAGE_SIZES = [10, 25, 50, 100];
 
 /**
  * Generic, column-config-driven data table.
  *
- * - Adjustable column widths: drag the handle on the right edge of any header cell.
+ * - Columns are as wide as their data; drag the handle on a header's right edge to change one.
  * - Scrollable body with a sticky header, so long lists don't push the page layout around.
  * - Optional search box, loading/empty/error states, and per-row edit/delete actions.
  *
@@ -60,26 +74,30 @@ export function DataTable<T>({
   maxHeight = 520,
   extraActions,
   headerActions,
+  title,
+  onRefresh,
+  isRefreshing,
 }: DataTableProps<T>) {
-  const [widths, setWidths] = useState<Record<string, number>>(() =>
-    Object.fromEntries(columns.map((c) => [c.key, c.width ?? 160]))
-  );
+  // Only columns the user has dragged; the rest follow their data.
+  const [widths, setWidths] = useState<Record<string, number>>({});
   const resizing = useRef<{ key: string; startX: number; startWidth: number } | null>(
     null
   );
 
   const hasActions = !!(onEdit || onDelete || extraActions);
 
-  const startResize = (key: string, startWidth: number) => (e: React.PointerEvent) => {
+  const startResize = (key: string) => (e: React.PointerEvent<HTMLElement>) => {
     e.preventDefault();
+    const cell = e.currentTarget.parentElement;
+    if (!cell) return;
+    const { paddingLeft, paddingRight } = getComputedStyle(cell);
+    const startWidth = cell.clientWidth - parseFloat(paddingLeft) - parseFloat(paddingRight);
     resizing.current = { key, startX: e.clientX, startWidth };
 
     const onMove = (moveEvent: PointerEvent) => {
       if (!resizing.current) return;
       const { key: k, startX, startWidth: sw } = resizing.current;
-      const col = columns.find((c) => c.key === k);
-      const min = col?.minWidth ?? 80;
-      const next = Math.max(min, sw + (moveEvent.clientX - startX));
+      const next = Math.max(MIN_COLUMN_WIDTH, sw + (moveEvent.clientX - startX));
       setWidths((prev) => ({ ...prev, [k]: next }));
     };
 
@@ -93,73 +111,111 @@ export function DataTable<T>({
     window.addEventListener("pointerup", onUp);
   };
 
-  const rows = useMemo(() => data ?? [], [data]);
+  const allRows = useMemo(() => data ?? [], [data]);
+  const [requestedPage, setRequestedPage] = useState(1);
+  const [pageSize, setPageSize] = useState(PAGE_SIZES[0]);
+  const pageCount = Math.max(1, Math.ceil(allRows.length / pageSize));
+  // A search or a delete can leave fewer pages than the one being shown.
+  const page = Math.min(requestedPage, pageCount);
+  const firstRow = title ? (page - 1) * pageSize : 0;
+  const rows = title ? allRows.slice(firstRow, firstRow + pageSize) : allRows;
+  const columnCount = columns.length + (hasActions ? 1 : 0) + (title ? 1 : 0);
+  const search = (value: string) => {
+    setRequestedPage(1);
+    onSearchChange?.(value);
+  };
 
   return (
-    <Box borderWidth="1px" borderColor="brand.100" _dark={{ borderColor: "brand.900" }} borderRadius="lg" overflow="hidden" bg="bg.panel" boxShadow="sm">
-      {(onSearchChange || headerActions) && (
+    <Box borderWidth="1px" borderRadius="xl" overflow="hidden" bg="bg.panel" boxShadow="card">
+      {(title || onSearchChange || headerActions) && (
         <HStack
           justify="space-between"
-          wrap="wrap"
-          gap={3}
+          gap={title ? 2 : 3}
           p={3}
           borderBottomWidth="1px"
-          borderBottomColor="brand.100"
-          bg="brand.50"
-          _dark={{ borderBottomColor: "brand.900", bg: "gray.900" }}
+          flexWrap={title ? "wrap" : undefined}
         >
+          {title && (
+            <Text as="h2" fontSize="sm" fontWeight="semibold" textTransform="uppercase" me="auto">
+              {title} ({allRows.length})
+            </Text>
+          )}
           {onSearchChange ? (
-            <InputGroup maxW="320px" startElement={<LuSearch />}>
+            <InputGroup
+              flex={title ? { base: "1 1 100%", sm: "0 1 260px" } : 1}
+              minW={0}
+              maxW={title ? { sm: "260px" } : "320px"}
+              startElement={<LuSearch />}
+            >
               <Input
                 value={searchValue ?? ""}
-                onChange={(e) => onSearchChange(e.target.value)}
+                onChange={(e) => search(e.target.value)}
                 placeholder={searchPlaceholder}
                 size="sm"
-                bg="bg.panel"
               />
             </InputGroup>
           ) : (
-            <Box />
+            !title && <Box />
+          )}
+          {onRefresh && (
+            <Button size="sm" loading={isRefreshing} onClick={onRefresh}>
+              <LuDownload /> Fetch
+            </Button>
+          )}
+          {title && onSearchChange && (
+            <Button size="sm" variant="outline" disabled={!searchValue && page === 1} onClick={() => search("")}>
+              <LuRotateCcw /> Reset
+            </Button>
           )}
           {headerActions}
         </HStack>
       )}
 
       <Box overflowX="auto" overflowY="auto" maxHeight={maxHeight}>
-        <Table.Root size="sm" style={{ tableLayout: "fixed", minWidth: "100%" }}>
+        <Table.Root size="sm" css={{ "& th, & td": { px: 3 } }} style={{ tableLayout: "auto", minWidth: "100%", borderCollapse: "separate", borderSpacing: 0 }}>
           <Table.Header position="sticky" top={0} zIndex={1}>
             {/* The "line" variant's row recipe sets an opaque `bg: "bg"` on
                 every Table.Row (header row included), which paints over
-                Table.Header's background and hides the white header text.
-                Setting bg directly on this row overrides that. */}
-            <Table.Row bg="brand.600" _dark={{ bg: "brand.800" }}>
+                Table.Header's background. Setting bg directly on this row
+                overrides that. */}
+            <Table.Row bg="tableHeaderBg">
+              {title && (
+                <Table.ColumnHeader width="1px" whiteSpace="nowrap" fontSize="12px" fontWeight="semibold">S.No</Table.ColumnHeader>
+              )}
               {columns.map((col) => (
                 <Table.ColumnHeader
                   key={col.key}
                   position="relative"
-                  style={{ width: widths[col.key] }}
                   textAlign={col.align}
                   userSelect="none"
-                  color="white"
+                  fontSize="12px"
                   fontWeight="semibold"
                 >
-                  <Box overflow="hidden" textOverflow="ellipsis" whiteSpace="nowrap">
-                    {col.header}
-                  </Box>
+                  <Box whiteSpace="nowrap">{col.header}</Box>
                   <Box
-                    onPointerDown={startResize(col.key, widths[col.key])}
+                    onPointerDown={startResize(col.key)}
                     position="absolute"
                     top={0}
                     right={0}
                     height="100%"
                     width="6px"
                     cursor="col-resize"
-                    _hover={{ bg: "whiteAlpha.500" }}
+                    _hover={{ bg: "brand.300" }}
                   />
                 </Table.ColumnHeader>
               ))}
               {hasActions && (
-                <Table.ColumnHeader width="120px" textAlign="right" color="white" fontWeight="semibold">
+                <Table.ColumnHeader
+                  position="sticky"
+                  insetEnd={0}
+                  bg="tableHeaderBg"
+                  boxShadow={ACTIONS_EDGE}
+                  width="1px"
+                  whiteSpace="nowrap"
+                  textAlign="right"
+                  fontSize="12px"
+                  fontWeight="semibold"
+                >
                   Actions
                 </Table.ColumnHeader>
               )}
@@ -169,8 +225,8 @@ export function DataTable<T>({
           <Table.Body>
             {isLoading && (
               <Table.Row>
-                <Table.Cell colSpan={columns.length + (hasActions ? 1 : 0)}>
-                  <Center py={10}>
+                <Table.Cell colSpan={columnCount}>
+                  <Center py={10} position="sticky" insetStart={3} w="min(100%, calc(100vw - 48px))">
                     <Spinner size="md" />
                   </Center>
                 </Table.Cell>
@@ -179,8 +235,8 @@ export function DataTable<T>({
 
             {!isLoading && error && (
               <Table.Row>
-                <Table.Cell colSpan={columns.length + (hasActions ? 1 : 0)}>
-                  <Center py={10}>
+                <Table.Cell colSpan={columnCount}>
+                  <Center py={10} position="sticky" insetStart={3} w="min(100%, calc(100vw - 48px))">
                     <Text color="fg.error">{error}</Text>
                   </Center>
                 </Table.Cell>
@@ -189,8 +245,8 @@ export function DataTable<T>({
 
             {!isLoading && !error && rows.length === 0 && (
               <Table.Row>
-                <Table.Cell colSpan={columns.length + (hasActions ? 1 : 0)}>
-                  <Center py={10}>
+                <Table.Cell colSpan={columnCount}>
+                  <Center py={10} position="sticky" insetStart={3} w="min(100%, calc(100vw - 48px))">
                     <Text color="fg.muted">{emptyMessage}</Text>
                   </Center>
                 </Table.Cell>
@@ -199,27 +255,26 @@ export function DataTable<T>({
 
             {!isLoading &&
               !error &&
-              rows.map((row) => (
+              rows.map((row, index) => (
                 <Table.Row
                   key={rowKey(row)}
-                  _hover={{ bg: "brand.50", _dark: { bg: "gray.800" } }}
+                  _hover={{ bg: "brandTint" }}
                 >
+                  {title && <Table.Cell color="fg.muted">{firstRow + index + 1}</Table.Cell>}
                   {columns.map((col) => (
                     <Table.Cell
                       key={col.key}
-                      style={{ width: widths[col.key] }}
                       textAlign={col.align}
-                      overflow="hidden"
-                      textOverflow="ellipsis"
-                      whiteSpace="nowrap"
                     >
-                      {col.render
-                        ? col.render(row)
-                        : String((row as Record<string, unknown>)[col.key] ?? "")}
+                      <FitContent width={widths[col.key]}>
+                        {col.render
+                          ? col.render(row)
+                          : String((row as Record<string, unknown>)[col.key] ?? "")}
+                      </FitContent>
                     </Table.Cell>
                   ))}
                   {hasActions && (
-                    <Table.Cell textAlign="right">
+                    <Table.Cell position="sticky" insetEnd={0} bg="bg.panel" boxShadow={ACTIONS_EDGE} textAlign="right">
                       <HStack justify="flex-end" gap={1}>
                         {extraActions?.(row)}
                         {onEdit && (
@@ -251,6 +306,51 @@ export function DataTable<T>({
           </Table.Body>
         </Table.Root>
       </Box>
+
+      {title && allRows.length > 0 && (
+        <HStack justify="space-between" gap={3} px={3} py={2} borderTopWidth="1px" flexWrap="wrap" fontSize="xs">
+          <HStack gap={2} color="fg.muted">
+            <Text>Rows per page</Text>
+            <NativeSelect.Root size="xs" width="72px">
+              <NativeSelect.Field
+                aria-label="Rows per page"
+                value={pageSize}
+                onChange={(event) => {
+                  setPageSize(Number(event.target.value));
+                  setRequestedPage(1);
+                }}
+              >
+                {PAGE_SIZES.map((size) => <option key={size} value={size}>{size}</option>)}
+              </NativeSelect.Field>
+              <NativeSelect.Indicator />
+            </NativeSelect.Root>
+            <Text>
+              {firstRow + 1}–{firstRow + rows.length} of {allRows.length}
+            </Text>
+          </HStack>
+          <HStack gap={1}>
+            <IconButton
+              aria-label="Previous page"
+              size="xs"
+              variant="outline"
+              disabled={page === 1}
+              onClick={() => setRequestedPage(page - 1)}
+            >
+              <LuChevronLeft />
+            </IconButton>
+            <Text px={2}>Page {page} of {pageCount}</Text>
+            <IconButton
+              aria-label="Next page"
+              size="xs"
+              variant="outline"
+              disabled={page === pageCount}
+              onClick={() => setRequestedPage(page + 1)}
+            >
+              <LuChevronRight />
+            </IconButton>
+          </HStack>
+        </HStack>
+      )}
     </Box>
   );
 }

@@ -1,62 +1,249 @@
-import { IconType } from "react-icons";
+import type { IconType } from "react-icons";
+import type { AccessAction, MenuId } from "@/lib/permissions";
 import {
+  LuBanknote,
   LuBuilding2,
+  LuChartNoAxesColumn,
+  LuClipboardList,
+  LuFileCog,
   LuFileText,
+  LuFiles,
+  LuFolders,
   LuGem,
+  LuLandmark,
   LuLayoutDashboard,
+  LuListTree,
   LuPrinter,
   LuReceipt,
+  LuShield,
+  LuShieldCheck,
+  LuTags,
   LuTruck,
+  LuUserCog,
   LuUsers,
+  LuWallet,
 } from "react-icons/lu";
 
 export interface NavItem {
+  /** Menu Master links its pages by this name: renaming one unlinks it there. */
   label: string;
   href: string;
+  /** Sub-section of the sidebar section; offered as a sub-module in Menu Master. */
+  group?: string;
   icon: IconType;
+  /** Permission key; a page without one is open to every user. */
+  menuId?: MenuId;
+  /** Permissions that mean something on this page. */
+  actions?: AccessAction[];
+  /** One line shown under the page title. */
+  description: string;
 }
 
-// Sidebar links, in display order. Topbar reuses these labels (plus
-// EXTRA_PAGE_TITLES below, for routes not linked from the sidebar) to show
-// the current page's title, so a route's name is only ever written once.
-export const navItems: NavItem[] = [
-  { label: "Dashboard", href: "/dashboard", icon: LuLayoutDashboard },
-  { label: "User Master", href: "/dashboard/users", icon: LuUsers },
-  { label: "Company Master", href: "/dashboard/company", icon: LuBuilding2 },
-  { label: "Metal Master", href: "/dashboard/metal-master", icon: LuGem },
+export interface NavCategory {
+  label: string;
+  icon: IconType;
+  items: NavItem[];
+}
 
-  { label: "Transactions", href: "/dashboard/tranwt", icon: LuReceipt },
-  { label: "Logistics", href: "/dashboard/logistics", icon: LuTruck },
-  { label: "Saved Logistics Sheets", href: "/dashboard/logistics-sheets", icon: LuFileText },
-  {
-    label: "Receipt Generation",
-    href: "/dashboard/generate-receipt",
-    icon: LuPrinter,
+export const dashboardLink: NavItem = {
+  label: "Dashboard",
+  href: "/dashboard",
+  icon: LuLayoutDashboard,
+  description: "An overview of your records.",
+};
+
+export const navCategories: Record<string, NavCategory> = {
+  administration: {
+    label: "Administration",
+    icon: LuUserCog,
+    items: [
+      {
+        label: "User Master",
+        href: "/dashboard/users",
+        menuId: "USER_MASTER",
+        actions: ["view", "add", "edit"],
+        icon: LuUsers,
+        description: "Manage who can sign in.",
+      },
+      {
+        label: "Role Master",
+        href: "/dashboard/roles",
+        group: "Role Based",
+        menuId: "ROLE_MASTER",
+        actions: ["view", "add", "edit", "del"],
+        icon: LuShield,
+        description: "Create the roles that users can be given.",
+      },
+      {
+        label: "Role Permissions",
+        href: "/dashboard/role-permissions",
+        group: "Role Based",
+        menuId: "ROLE_PERMISSIONS",
+        actions: ["view", "edit"],
+        icon: LuShieldCheck,
+        description: "Choose what each role can open and do. Changes apply at the next sign-in.",
+      },
+      {
+        label: "User Roles",
+        href: "/dashboard/user-roles",
+        group: "Role Based",
+        menuId: "USER_ROLES",
+        actions: ["view", "edit"],
+        icon: LuUserCog,
+        description: "Give each user a role. Changes apply at their next sign-in.",
+      },
+      {
+        label: "Menu Master",
+        href: "/dashboard/menu",
+        group: "Role Based",
+        menuId: "MENU_MASTER",
+        actions: ["view", "add", "edit", "del"],
+        icon: LuListTree,
+        description: "Arrange pages into modules and sub-modules, for the sidebar and Role Permissions.",
+      },
+    ],
   },
-  {
-    label: "Transactions Reports",
-    href: "/dashboard/report",
-    icon: LuFileText,
+  masters: {
+    label: "Masters",
+    icon: LuFolders,
+    items: [
+      {
+        label: "Company Master",
+        href: "/dashboard/company",
+        menuId: "COMPANY_MASTER",
+        actions: ["view", "add", "edit"],
+        icon: LuBuilding2,
+        description: "Manage the companies used on challans and receipts.",
+      },
+      {
+        label: "Metal Master",
+        href: "/dashboard/metal-master",
+        menuId: "METAL_MASTER",
+        actions: ["view", "add", "edit"],
+        icon: LuGem,
+        description: "Manage the metals available in transactions.",
+      },
+      {
+        label: "Challan Formats",
+        href: "/dashboard/challan-format",
+        menuId: "CHALLAN_FORMATS",
+        actions: ["view", "add", "edit"],
+        icon: LuFileCog,
+        description: "Edit and preview the document templates.",
+      },
+      {
+        label: "Copy Labels",
+        href: "/dashboard/copy-labels",
+        menuId: "COPY_LABELS",
+        actions: ["view", "add", "edit", "del"],
+        icon: LuTags,
+        description: "Set the copy labels printed on challans. Saved in this browser.",
+      },
+      {
+        label: "Company Account Details",
+        href: "/dashboard/company-accounts",
+        group: "Account Masters",
+        menuId: "COMPANY_ACCOUNTS",
+        actions: ["view", "add", "edit", "del"],
+        icon: LuLandmark,
+        description: "Bank accounts that payments are made from.",
+      },
+      {
+        label: "Vendor Account Details",
+        href: "/dashboard/vendor-accounts",
+        group: "Account Masters",
+        menuId: "VENDOR_ACCOUNTS",
+        actions: ["view", "add", "edit", "del"],
+        icon: LuWallet,
+        description: "Bank accounts that vendors are paid into.",
+      },
+      {
+        label: "Vendor Payment Details",
+        href: "/dashboard/vendor-payments",
+        group: "Account Masters",
+        menuId: "VENDOR_PAYMENTS",
+        actions: ["view", "add", "edit", "del"],
+        icon: LuBanknote,
+        description: "Record payments made to vendors.",
+      },
+    ],
   },
-];
+  transactions: {
+    label: "Transactions",
+    icon: LuClipboardList,
+    items: [
+      {
+        label: "Transaction Entries",
+        href: "/dashboard/tranwt",
+        menuId: "TRANSACTION_ENTRIES",
+        actions: ["view", "add", "edit", "del"],
+        icon: LuReceipt,
+        description: "Create and edit transaction entries.",
+      },
+    ],
+  },
+  forms: {
+    label: "Forms",
+    icon: LuFiles,
+    items: [
+      {
+        label: "Receipt Generation",
+        href: "/dashboard/generate-receipt",
+        menuId: "RECEIPT_GENERATION",
+        actions: ["view", "edit", "print"],
+        icon: LuPrinter,
+        description: "Delivery Challan, Authorization Letter, Company Form and Job Work Issue.",
+      },
+    ],
+  },
+  logistics: {
+    label: "Logistics",
+    icon: LuTruck,
+    items: [
+      {
+        label: "Create Logistics Sheet",
+        href: "/dashboard/logistics",
+        menuId: "LOGISTICS_CREATE",
+        actions: ["view", "add"],
+        icon: LuTruck,
+        description: "Load challans and save them as one sheet.",
+      },
+      {
+        label: "Saved Logistics Sheets",
+        href: "/dashboard/logistics-sheets",
+        menuId: "LOGISTICS_SAVED",
+        actions: ["view", "edit", "excel", "print"],
+        icon: LuFileText,
+        description: "View, export and manage saved sheets.",
+      },
+    ],
+  },
+  reports: {
+    label: "Reports",
+    icon: LuChartNoAxesColumn,
+    items: [
+      {
+        label: "Transactions Reports",
+        href: "/dashboard/report",
+        menuId: "TRANSACTION_REPORT",
+        actions: ["view", "excel", "print"],
+        icon: LuFileText,
+        description: "Filter transactions by date, then print or export them.",
+      },
+    ],
+  },
+};
 
-// Reachable by URL but intentionally not linked from the sidebar.
-const EXTRA_PAGE_TITLES: { href: string; label: string }[] = [
-  { href: "/dashboard/challan-format", label: "Challan Formats" },
-  { label: "Copy Labels", href: "/dashboard/copy-labels" },
+const pages: NavItem[] = [
+  dashboardLink,
+  ...Object.values(navCategories).flatMap(({ items }) => items),
 ];
-
-const pageTitles = [...navItems, ...EXTRA_PAGE_TITLES];
 
 export function isNavItemActive(pathname: string, href: string) {
-  return (
-    pathname === href || (href !== "/dashboard" && pathname.startsWith(`${href}/`))
-  );
+  return pathname.replace(/\/+$/, "") === href;
 }
 
-export function getPageTitle(pathname: string): string | null {
-  return (
-    pageTitles.find((item) => isNavItemActive(pathname, item.href))?.label ??
-    null
-  );
+/** The current page's nav entry. */
+export function getCurrentPage(pathname: string): NavItem | undefined {
+  return pages.find((item) => isNavItemActive(pathname, item.href));
 }

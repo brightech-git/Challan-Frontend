@@ -4,21 +4,26 @@ import Link from "next/link";
 import { usePathname } from "next/navigation";
 import { Box, Button, HStack } from "@chakra-ui/react";
 import type { ReactNode } from "react";
+import { useAccess } from "@/hooks";
+import type { MenuId } from "@/lib/permissions";
 
-const pages = [
+const pages: { href: string; label: string; title: string; menuId: MenuId }[] = [
   {
     href: "/dashboard/logistics",
     label: "Create Sheet",
     title: "Create Logistics Sheet",
+    menuId: "LOGISTICS_CREATE",
   },
   {
     href: "/dashboard/logistics-sheets",
     label: "Saved Sheets",
     title: "Saved Logistics Sheets",
+    menuId: "LOGISTICS_SAVED",
   },
 ];
 
 export default function LogisticsNavigation({ actions }: { actions?: ReactNode }) {
+  const { can } = useAccess();
   const pathname = usePathname().replace(/\/+$/, "");
   return (
     <HStack
@@ -27,7 +32,7 @@ export default function LogisticsNavigation({ actions }: { actions?: ReactNode }
       borderBottomWidth="1px"
       pb={3}
       mb={2}
-      overflowX="auto"
+      flexWrap="wrap"
     >
       <Box
         as="nav"
@@ -36,20 +41,11 @@ export default function LogisticsNavigation({ actions }: { actions?: ReactNode }
         gap={2}
         flexShrink={0}
       >
-        {pages.map(({ href, label }) => (
+        {pages.filter(({ menuId }) => can(menuId, "view")).map(({ href, label }) => (
           <Button
             key={href}
             size="sm"
-            borderRadius="lg"
-            fontWeight="500"
-            colorPalette="blue"
             variant={pathname === href ? "solid" : "outline"}
-            bg={pathname === href ? "blue.600" : "bg.panel"}
-            color={pathname === href ? "white" : "fg.muted"}
-            borderWidth="1px"
-            borderColor={pathname === href ? "blue.600" : "border"}
-            boxShadow={pathname === href ? "sm" : "none"}
-            _hover={{ bg: pathname === href ? "blue.700" : "bg.muted" }}
             asChild
           >
             <Link
@@ -61,7 +57,7 @@ export default function LogisticsNavigation({ actions }: { actions?: ReactNode }
           </Button>
         ))}
       </Box>
-      {actions && <HStack gap={2} flexShrink={0}>{actions}</HStack>}
+      {actions && <HStack gap={2} flexWrap="wrap">{actions}</HStack>}
     </HStack>
   );
 }

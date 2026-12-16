@@ -2,6 +2,7 @@
 
 import { useEffect, useRef, useState, type KeyboardEvent } from "react";
 import {
+  Box,
   Button,
   Checkbox,
   Field,
@@ -15,6 +16,7 @@ import {
 } from "@chakra-ui/react";
 import { useForm, Controller, DefaultValues } from "react-hook-form";
 import { zodResolver } from "@hookform/resolvers/zod";
+import { LuLogOut, LuSave } from "react-icons/lu";
 import { FieldConfig, FormValues } from "./types";
 import { buildSchema } from "./buildSchema";
 
@@ -31,12 +33,19 @@ export interface DynamicFormProps {
   onSubmit: (values: FormValues) => void | Promise<void>;
   onCancel?: () => void;
   submitLabel?: string;
+  /** Stretch the submit button across the form (e.g. sign-in). */
+  submitFullWidth?: boolean;
   cancelLabel?: string;
   isSubmitting?: boolean;
   /** Surface a server-side error above the actions row. */
   formError?: string | null;
   /** Number of columns in the layout grid (fields can span via colSpan). Default 2. */
   columns?: 1 | 2 | 3;
+  /** "horizontal" puts labels beside the inputs and shows checkboxes as Yes/No. Default "vertical". */
+  layout?: "vertical" | "horizontal";
+  /** Lets a submit button outside the form use it, with `hideActions`. */
+  id?: string;
+  hideActions?: boolean;
 }
 
 /**
@@ -82,12 +91,17 @@ export function DynamicForm({
   onSubmit,
   onCancel,
   submitLabel = "Save",
+  submitFullWidth = false,
   cancelLabel = "Cancel",
   isSubmitting = false,
   formError,
   columns = 2,
+  layout = "vertical",
+  id,
+  hideActions = false,
 }: DynamicFormProps) {
   const [schema] = useState(() => buildSchema(fields));
+  const horizontal = layout === "horizontal";
 
   const {
     control,
@@ -164,29 +178,36 @@ export function DynamicForm({
   };
 
   return (
-    <form ref={formRef} onSubmit={submit} onKeyDown={handleKeyDown} noValidate autoComplete="off">
-      <Stack gap={5}>
-        <Grid templateColumns={`repeat(${columns}, 1fr)`} gap={4}>
+    <form id={id} ref={formRef} onSubmit={submit} onKeyDown={handleKeyDown} noValidate autoComplete="off">
+      <Stack gap={horizontal ? 3 : 4}>
+        <Grid templateColumns={{ base: "minmax(0, 1fr)", md: `repeat(${columns}, 1fr)` }} gap={horizontal ? 2 : 3}>
           {fields.map((field) => {
             const error = errors[field.name]?.message as string | undefined;
             const span = Math.min(field.colSpan ?? 1, columns);
 
             return (
-              <GridItem key={field.name} colSpan={span}>
-                <Field.Root invalid={!!error} disabled={field.disabled}>
-                  {field.type !== "checkbox" && (
-                    <Field.Label>
+              <GridItem key={field.name} colSpan={{ base: 1, md: span }}>
+                <Field.Root
+                  invalid={!!error}
+                  required={field.required}
+                  disabled={field.disabled}
+                  flexDirection={horizontal ? "row" : undefined}
+                >
+                  {(horizontal || field.type !== "checkbox") && (
+                    <Field.Label {...(horizontal && { w: "108px", flexShrink: 0, pt: 1.5, fontSize: "13px" })}>
                       {field.label}
                       {field.required && <Field.RequiredIndicator />}
                     </Field.Label>
                   )}
 
-                  {renderControl(field, control, register)}
+                  <Box flex={horizontal ? 1 : undefined} w="full" minW={0}>
+                    {renderControl(field, control, register, horizontal)}
 
-                  {field.helperText && !error && (
-                    <Field.HelperText>{field.helperText}</Field.HelperText>
-                  )}
-                  <Field.ErrorText>{error}</Field.ErrorText>
+                    {field.helperText && !error && (
+                      <Field.HelperText mt={1.5}>{field.helperText}</Field.HelperText>
+                    )}
+                    <Field.ErrorText mt={1.5}>{error}</Field.ErrorText>
+                  </Box>
                 </Field.Root>
               </GridItem>
             );
@@ -199,16 +220,24 @@ export function DynamicForm({
           </Field.Root>
         )}
 
-        <HStack justify="flex-end" gap={3}>
-          <Button type="submit" loading={isSubmitting}>
+        {!hideActions && <HStack justify={horizontal ? "center" : "flex-end"} gap={horizontal ? 2 : 3}>
+          <Button type="submit" size={horizontal ? "sm" : undefined} loading={isSubmitting} flex={submitFullWidth ? 1 : undefined}>
+            {horizontal && <LuSave aria-hidden="true" />}
             {submitLabel}
           </Button>
           {onCancel && (
-            <Button type="button" variant="ghost" onClick={onCancel} disabled={isSubmitting}>
+            <Button
+              type="button"
+              size={horizontal ? "sm" : undefined}
+              variant={horizontal ? "outline" : "ghost"}
+              onClick={onCancel}
+              disabled={isSubmitting}
+            >
+              {horizontal && <LuLogOut aria-hidden="true" />}
               {cancelLabel}
             </Button>
           )}
-        </HStack>
+        </HStack>}
       </Stack>
     </form>
   );
@@ -217,12 +246,15 @@ export function DynamicForm({
 function renderControl(
   field: FieldConfig,
   control: ReturnType<typeof useForm<FormValues>>["control"],
-  register: ReturnType<typeof useForm<FormValues>>["register"]
+  register: ReturnType<typeof useForm<FormValues>>["register"],
+  horizontal: boolean
 ) {
+  const size = horizontal ? "sm" : undefined;
+
   switch (field.type) {
     case "select":
       return (
-        <NativeSelect.Root>
+        <NativeSelect.Root size={size}>
           <NativeSelect.Field
             {...register(field.name)}
             placeholder={field.placeholder ?? `Select ${field.label.toLowerCase()}`}
@@ -238,6 +270,35 @@ function renderControl(
       );
 
     case "checkbox":
+      if (horizontal) {
+        const isStatus = field.name === "active";
+        return (
+          <Controller
+            control={control}
+            name={field.name}
+            render={({ field: { ref, name, value, onChange, onBlur } }) => (
+              <NativeSelect.Root size={size}>
+                <NativeSelect.Field
+                  ref={ref}
+                  name={name}
+                  value={value ? "Y" : "N"}
+                  onChange={(event) => onChange(event.target.value === "Y")}
+                  onBlur={onBlur}
+                  {...(isStatus && {
+                    bg: value ? "green.subtle" : "red.subtle",
+                    color: value ? "green.fg" : "red.fg",
+                    fontWeight: "medium",
+                  })}
+                >
+                  <option value="Y">{isStatus ? "Active" : "Yes"}</option>
+                  <option value="N">{isStatus ? "Inactive" : "No"}</option>
+                </NativeSelect.Field>
+                <NativeSelect.Indicator />
+              </NativeSelect.Root>
+            )}
+          />
+        );
+      }
       return (
         <Controller
           control={control}
@@ -259,6 +320,7 @@ function renderControl(
     case "textarea":
       return (
         <Textarea
+          size={size}
           {...register(field.name)}
           placeholder={field.placeholder}
           rows={4}
@@ -267,11 +329,12 @@ function renderControl(
       );
 
     case "date":
-      return <Input type="date" autoComplete="off" {...register(field.name)} />;
+      return <Input size={size} type="date" autoComplete="off" {...register(field.name)} />;
 
     case "number":
       return (
         <Input
+          size={size}
           type="number"
           step="any"
           placeholder={field.placeholder}
@@ -283,6 +346,7 @@ function renderControl(
     case "password":
       return (
         <Input
+          size={size}
           type="password"
           placeholder={field.placeholder}
           // "new-password" stops the browser from suggesting/auto-filling a
@@ -298,6 +362,7 @@ function renderControl(
     case "email":
       return (
         <Input
+          size={size}
           type="email"
           placeholder={field.placeholder}
           autoComplete="off"
@@ -307,12 +372,23 @@ function renderControl(
 
     default:
       return (
-        <Input
-          type="text"
-          placeholder={field.placeholder}
-          autoComplete="off"
-          {...register(field.name)}
-        />
+        <>
+          <Input
+            size={size}
+            type="text"
+            placeholder={field.placeholder}
+            autoComplete="off"
+            list={field.suggestions?.length ? `${field.name}-suggestions` : undefined}
+            {...register(field.name)}
+          />
+          {!!field.suggestions?.length && (
+            <datalist id={`${field.name}-suggestions`}>
+              {field.suggestions.map((value) => (
+                <option key={value} value={value} />
+              ))}
+            </datalist>
+          )}
+        </>
       );
   }
 }

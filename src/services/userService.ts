@@ -1,6 +1,6 @@
 import { apiClient, unwrap } from "@/lib/api/client";
 import { USERS } from "@/lib/api/endpoints";
-import { LoginInput, UserCreateInput, UserMaster, UserUpdateInput } from "@/types";
+import { LoginInput, LoginResponse, UserCreateInput, UserMaster, UserUpdateInput } from "@/types";
 
 export const userService = {
   create(input: UserCreateInput) {
@@ -25,7 +25,7 @@ export const userService = {
 
   login(input: LoginInput) {
     // Backend expects { name, password } as a raw map, not the full entity.
-    return unwrap<UserMaster>(apiClient.post(USERS.LOGIN, input));
+    return unwrap<LoginResponse>(apiClient.post(USERS.LOGIN, input));
   },
 
   update(id: number, input: UserUpdateInput) {

@@ -1,3 +1,5 @@
+import type { RolePermission, YesNo } from "./role";
+
 // Mirrors com.Brightech.Challan.UserMaster.UserMaster
 export interface UserMaster {
   userId: number;
@@ -31,9 +33,16 @@ export interface LoginInput {
   password: string;
 }
 
-// The user object we persist client-side after a successful login.
-export interface AuthUser {
+// Mirrors com.Brightech.Challan.UserMaster.DTO.LoginResponse
+export interface LoginResponse {
   userId: number;
   name: string;
   active: boolean;
+  roleName: string | null;
+  /** "Y": full access. "N": only the menus in paths. */
+  adminAccess: YesNo;
+  paths: RolePermission[];
 }
+
+// The user object we persist client-side after a successful login.
+export type AuthUser = LoginResponse;

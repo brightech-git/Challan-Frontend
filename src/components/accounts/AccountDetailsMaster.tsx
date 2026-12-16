@@ -1,0 +1,165 @@
+"use client";
+
+import { useState } from "react";
+import { z } from "zod";
+import { FieldConfig, FormValues } from "@/components/form";
+import { MasterLayout, StatusBadge, useMasterForm } from "@/components/master";
+import { DataTable } from "@/components/table";
+import { ColumnConfig } from "@/components/table/types";
+import { ConfirmDelete } from "@/components/ui/confirm-delete";
+import { useAccountDetails, useDeleteAccountDetails, useMenuAccess, useSaveAccountDetails } from "@/hooks";
+import { PAYMENT_MODES, type AccountDetails, type AccountKind } from "@/types";
+
+const requiredText = (label: string, max: number) =>
+  z.string().trim().min(1, `${label} is required`).max(max, `Use at most ${max} characters`);
+
+/** Company Account Details and Vendor Account Details: the same screen for two tables. */
+export function AccountDetailsMaster({
+  kind,
+  nameSuggestions,
+}: {
+  kind: AccountKind;
+  nameSuggestions?: string[];
+}) {
+  const party = kind === "company" ? "Company" : "Vendor";
+  const [search, setSearch] = useState("");
+  const form = useMasterForm<AccountDetails>();
+  const { editing } = form;
+
+  const allowed = useMenuAccess(kind === "company" ? "COMPANY_ACCOUNTS" : "VENDOR_ACCOUNTS");
+  const { data, isLoading, error, refetch, isFetching } = useAccountDetails(kind, search.trim() || undefined);
+  const saveAccount = useSaveAccountDetails(kind);
+  const deleteAccount = useDeleteAccountDetails(kind);
+
+  const fields: FieldConfig[] = [
+    {
+      name: "partyName",
+      label: `${party} Name`,
+      type: "text",
+      required: true,
+      suggestions: nameSuggestions,
+      helperText: editing
+        ? `${party} ID: ${editing.partyId}`
+        : `${party} ID is automatic. The same name keeps the same ID.`,
+      schema: requiredText(`${party} Name`, 150),
+    },
+    { name: "bankName", label: "Bank Name", type: "text", required: true, schema: requiredText("Bank Name", 100) },
+    { name: "branchName", label: "Branch Name", type: "text", required: true, schema: requiredText("Branch Name", 100) },
+    { name: "accountNo", label: "Account No", type: "text", required: true, schema: requiredText("Account No", 30) },
+    {
+      name: "ifscNo",
+      label: "IFSC Code",
+      type: "text",
+      required: true,
+      placeholder: "e.g. SBIN0000800",
+      schema: z
+        .string()
+        .trim()
+        .toUpperCase()
+        .regex(/^[A-Z]{4}0[A-Z0-9]{6}$/, "Enter 4 letters, a 0, then 6 letters or digits"),
+    },
+    {
+      name: "paymentMode",
+      label: "Payment Mode",
+      type: "select",
+      required: true,
+      options: [...new Set([...PAYMENT_MODES, ...(editing ? [editing.paymentMode] : [])])].map((mode) => ({
+        label: mode,
+        value: mode,
+      })),
+    },
+    { name: "active", label: "Active", type: "checkbox" },
+  ];
+
+  const columns: ColumnConfig<AccountDetails>[] = [
+    { key: "partyId", header: `${party} ID` },
+    { key: "partyName", header: `${party} Name` },
+    { key: "bankName", header: "Bank" },
+    { key: "branchName", header: "Branch" },
+    { key: "accountNo", header: "Account No" },
+    { key: "ifscNo", header: "IFSC Code" },
+    { key: "paymentMode", header: "Payment Mode" },
+    {
+      key: "active",
+      header: "Active",
+      render: (row) => (
+        <StatusBadge active={row.active} />
+      ),
+    },
+  ];
+
+  const openEdit = (account: AccountDetails) => {
+    saveAccount.reset();
+    form.edit(account);
+  };
+
+  const exit = () => {
+    saveAccount.reset();
+    form.reset();
+  };
+
+  const deleteAndExit = async (account: AccountDetails) => {
+    await deleteAccount.mutateAsync(account.sno);
+    if (editing?.sno === account.sno) exit();
+  };
+
+  const handleSubmit = (values: FormValues) => {
+    saveAccount.mutate(
+      {
+        editing: editing ?? undefined,
+        input: {
+          partyName: String(values.partyName),
+          bankName: String(values.bankName),
+          branchName: String(values.branchName),
+          accountNo: String(values.accountNo),
+          ifscNo: String(values.ifscNo),
+          paymentMode: String(values.paymentMode),
+          active: Boolean(values.active),
+        },
+      },
+      { onSuccess: form.reset }
+    );
+  };
+
+  return (
+    <MasterLayout
+      title={`${party} Account Details`}
+      version={form.version}
+      fields={fields}
+      defaultValues={editing ?? { active: true }}
+      editingName={editing?.partyName}
+      canAdd={allowed.add}
+      onSubmit={handleSubmit}
+      onExit={exit}
+      isSubmitting={saveAccount.isPending}
+      formError={saveAccount.error?.message}
+    >
+      <DataTable<AccountDetails>
+        title="Account List"
+        onRefresh={() => void refetch()}
+        isRefreshing={isFetching}
+        columns={columns}
+        data={data}
+        rowKey={(row) => row.sno}
+        isLoading={isLoading}
+        error={error?.message}
+        emptyMessage={search.trim() ? "No accounts match your search." : "No accounts yet."}
+        searchValue={search}
+        onSearchChange={setSearch}
+        searchPlaceholder="Search accounts..."
+        onEdit={allowed.edit ? openEdit : undefined}
+        extraActions={
+          allowed.del
+            ? (row) => (
+                <ConfirmDelete
+                  title="Delete this account?"
+                  description={`${row.partyName}, ${row.bankName} account ${row.accountNo} will be permanently deleted. To keep the record, set it inactive instead.`}
+                  onConfirm={() => deleteAndExit(row)}
+                />
+              )
+            : undefined
+        }
+      />
+    </MasterLayout>
+  );
+}

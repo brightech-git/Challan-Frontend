@@ -82,3 +82,43 @@ export const LOGISTICS_SHEET = {
   ACTIVATE: "/logisticsheet/activate",
   CLEAR: "/logisticsheet/clear",
 } as const;
+
+export const ROLE_MASTER = {
+  ROOT: "/rolemaster",
+  BY_ID: (roleId: number) => `/rolemaster/${roleId}`,
+} as const;
+
+export const ROLE_TRAN = {
+  ROOT: "/role-tran",
+  BULK_INSERT: "/role-tran/insert",
+  BY_ROLE: (roleId: number) => `/role-tran/role/${roleId}`,
+  BY_ID: (roleId: number, menuId: string) =>
+    `/role-tran/${roleId}/${encodeURIComponent(menuId)}`,
+} as const;
+
+export const USER_ROLE = {
+  ROOT: "/userrole",
+  BY_USER: (userId: number) => `/userrole/${userId}`,
+} as const;
+
+export const MENU = {
+  TREE: "/menu",
+  MODULES: "/module",
+  MODULE: (id: number) => `/module/${id}`,
+  SUB_MODULE: (id: number) => `/submodule/${id}`,
+  SUB_MODULES_OF: (moduleId: number) => `/submodule/module/${moduleId}`,
+  /** POST takes the sub-module's id here; every other method takes the content's. */
+  CONTENT: (id: number) => `/content/${id}`,
+  CONTENTS_OF_MODULE: (moduleId: number) => `/content/module/${moduleId}`,
+  CONTENTS_OF_SUB_MODULE: (subModuleId: number) => `/content/submodule/${subModuleId}`,
+} as const;
+
+export const ACCOUNT_DETAILS = {
+  ROOT: (kind: "company" | "vendor") => `/${kind}accountdetails`,
+  BY_ID: (kind: "company" | "vendor", sno: number) => `/${kind}accountdetails/${sno}`,
+} as const;
+
+export const VENDOR_PAYMENT = {
+  ROOT: "/vendorpaymentdetails",
+  BY_ID: (sno: number) => `/vendorpaymentdetails/${sno}`,
+} as const;

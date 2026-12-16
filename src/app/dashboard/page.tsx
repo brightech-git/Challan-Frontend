@@ -1,8 +1,9 @@
 "use client";
 
-import { Card, Flex, Heading, SimpleGrid, Text } from "@chakra-ui/react";
-import { LuBuilding2, LuFileText, LuGem, LuReceipt } from "react-icons/lu";
-import { useCompanies, useMetalMasts, useChallanFormats, useTranWts, useUsers } from "@/hooks";
+import { Box, Card, Flex, SimpleGrid, Text } from "@chakra-ui/react";
+import { LuBuilding2, LuGem, LuReceipt, LuUsers } from "react-icons/lu";
+import { navCategories } from "@/components/layout/nav-items";
+import { useAccess, useCompanies, useMetalMasts, useTranWts, useUsers } from "@/hooks";
 
 function StatCard({
   label,
@@ -16,78 +17,77 @@ function StatCard({
   accent?: "brand" | "secondary";
 }) {
   return (
-    <Card.Root
-      borderWidth="1px"
-      borderColor={`${accent}.100`}
-      bg={`${accent}.50`}
-      _dark={{ bg: "gray.900", borderColor: `${accent}.800` }}
-      overflow="hidden"
-      transition="transform 0.15s ease, box-shadow 0.15s ease"
-      _hover={{ transform: "translateY(-2px)", boxShadow: "md" }}
-    >
+    <Card.Root size="sm" transition="border-color 0.15s ease" _hover={{ borderColor: "brand.border" }}>
       <Card.Body>
-        <Flex align="center" justify="space-between" mb={3}>
-          <Text color="fg.muted" fontSize="sm" fontWeight="medium">
-            {label}
-          </Text>
+        <Flex align="center" gap={4}>
           <Flex
             align="center"
             justify="center"
-            w="40px"
-            h="40px"
+            boxSize={12}
+            flexShrink={0}
             borderRadius="lg"
-            bg={`${accent}.600`}
-            color="white"
-            fontSize="lg"
-            boxShadow="sm"
+            bg={`${accent}.subtle`}
+            color={`${accent}.fg`}
+            fontSize="xl"
+            aria-hidden="true"
           >
             {icon}
           </Flex>
+          <Box minW={0}>
+            <Text color="fg.muted" fontSize="sm">
+              {label}
+            </Text>
+            <Text fontSize="2xl" lineHeight="1.3" fontWeight="semibold" letterSpacing="tight">
+              {value}
+            </Text>
+          </Box>
         </Flex>
-        <Heading size="2xl" color={`${accent}.700`} _dark={{ color: `${accent}.300` }}>
-          {value}
-        </Heading>
       </Card.Body>
     </Card.Root>
   );
 }
 
+const countOf = ({ data, isLoading }: { data?: unknown[]; isLoading: boolean }) =>
+  data?.length ?? (isLoading ? "…" : 0);
+
+// One component per card, so a card the role can't see never loads its data.
+const CompaniesCard = () => (
+  <StatCard label="Companies" value={countOf(useCompanies())} icon={<LuBuilding2 />} />
+);
+const MetalsCard = () => (
+  <StatCard label="Metals" value={countOf(useMetalMasts())} icon={<LuGem />} />
+);
+const UsersCard = () => (
+  <StatCard label="Users" value={countOf(useUsers())} icon={<LuUsers />} accent="secondary" />
+);
+const TransactionsCard = () => (
+  <StatCard label="Transactions" value={countOf(useTranWts())} icon={<LuReceipt />} accent="secondary" />
+);
+
+const cards = [
+  { menuId: "COMPANY_MASTER", Content: CompaniesCard },
+  { menuId: "METAL_MASTER", Content: MetalsCard },
+  { menuId: "USER_MASTER", Content: UsersCard },
+  { menuId: "TRANSACTION_ENTRIES", Content: TransactionsCard },
+] as const;
+
 export default function DashboardHomePage() {
-  const companies = useCompanies();
-  const metals = useMetalMasts();
-  const users = useUsers();
-  const tranWts = useTranWts();
+  const { can } = useAccess();
+  const hasAnyPage = Object.values(navCategories).some(({ items }) =>
+    items.some((item) => item.menuId && can(item.menuId, "view"))
+  );
+
+  if (!hasAnyPage) {
+    return (
+      <Text color="fg.muted">
+        You don&apos;t have access to any pages yet. Ask an administrator to set up your role, then sign in again.
+      </Text>
+    );
+  }
 
   return (
-    <>
-      <Heading size="lg" mb={6} color="fg.default">
-        Overview
-      </Heading>
-
-      <SimpleGrid columns={{ base: 1, sm: 2, lg: 4 }} gap={4}>
-        <StatCard
-          label="Companies"
-          value={companies.data?.length ?? (companies.isLoading ? "…" : 0)}
-          icon={<LuBuilding2 />}
-        />
-        <StatCard
-          label="Metals"
-          value={metals.data?.length ?? (metals.isLoading ? "…" : 0)}
-          icon={<LuGem />}
-        />
-        <StatCard
-          label="Users"
-          value={users.data?.length ?? (users.isLoading ? "…" : 0)}
-          icon={<LuFileText />}
-          accent="secondary"
-        />
-        <StatCard
-          label="Transactions"
-          value={tranWts.data?.length ?? (tranWts.isLoading ? "…" : 0)}
-          icon={<LuReceipt />}
-          accent="secondary"
-        />
-      </SimpleGrid>
-    </>
+    <SimpleGrid columns={{ base: 1, sm: 2, lg: 4 }} gap={4}>
+      {cards.map(({ menuId, Content }) => can(menuId, "view") && <Content key={menuId} />)}
+    </SimpleGrid>
   );
 }

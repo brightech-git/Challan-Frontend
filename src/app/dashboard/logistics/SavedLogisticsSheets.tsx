@@ -4,6 +4,8 @@ import { useMemo, useState } from "react";
 import { useQuery, useQueryClient } from "@tanstack/react-query";
 import { Badge, Box, Button, Checkbox, Dialog, Field, HStack, Input, NativeSelect, Portal, Stack, Table, Text } from "@chakra-ui/react";
 import { LuX, LuPrinter, LuFileDown, LuFileSpreadsheet } from "react-icons/lu";
+import { FitContent } from "@/components/table";
+import { useMenuAccess } from "@/hooks";
 import { logisticsSheetService } from "@/services";
 import { getErrorMessage, toast } from "@/lib/toast";
 import { validLogisticsDecimal, type LogisticsSheet, type LogisticsSheetDetails } from "@/types/logisticsSheet";
@@ -16,6 +18,7 @@ const metalWeight = logisticsMetalWeight;
 
 export default function SavedLogisticsSheets() {
   const queryClient = useQueryClient();
+  const allowed = useMenuAccess("LOGISTICS_SAVED");
   const [status, setStatus] = useState("all");
   const [groupFilter, setGroupFilter] = useState("");
   const [busy, setBusy] = useState(false);
@@ -139,12 +142,12 @@ export default function SavedLogisticsSheets() {
           onCheckedChange={({ checked }) => setGroupBy(checked === true)} mr={2}>
           <Checkbox.HiddenInput /><Checkbox.Control /><Checkbox.Label fontSize="xs" whiteSpace="nowrap">Group by sheet</Checkbox.Label>
         </Checkbox.Root>
-        <Button size="sm" borderRadius="lg" variant="outline" colorPalette="blue" loading={exporting === "print"}
-          disabled={!!exporting || !groups.length || isFetching || busy || !!error} onClick={() => { void exportSheets("print"); }}><LuPrinter />Print</Button>
-        <Button size="sm" borderRadius="lg" variant="outline" colorPalette="red" loading={exporting === "pdf"}
-          disabled={!!exporting || !groups.length || isFetching || busy || !!error} onClick={() => { void exportSheets("pdf"); }}><LuFileDown />PDF</Button>
-        <Button size="sm" borderRadius="lg" variant="outline" colorPalette="green" loading={exporting === "excel"}
-          disabled={!!exporting || !groups.length || isFetching || busy || !!error} onClick={() => { void exportSheets("excel"); }}><LuFileSpreadsheet />Excel</Button>
+        {allowed.print && <Button size="sm" borderRadius="lg" variant="outline" colorPalette="blue" loading={exporting === "print"}
+          disabled={!!exporting || !groups.length || isFetching || busy || !!error} onClick={() => { void exportSheets("print"); }}><LuPrinter />Print</Button>}
+        {allowed.print && <Button size="sm" borderRadius="lg" variant="outline" colorPalette="red" loading={exporting === "pdf"}
+          disabled={!!exporting || !groups.length || isFetching || busy || !!error} onClick={() => { void exportSheets("pdf"); }}><LuFileDown />PDF</Button>}
+        {allowed.excel && <Button size="sm" borderRadius="lg" variant="outline" colorPalette="green" loading={exporting === "excel"}
+          disabled={!!exporting || !groups.length || isFetching || busy || !!error} onClick={() => { void exportSheets("excel"); }}><LuFileSpreadsheet />Excel</Button>}
       </>} />
       <HStack justify="space-between" wrap="wrap" gap={3}>
         <Text fontSize="xs" color="fg.muted">View groups and manage saved logistics rows</Text>
@@ -158,23 +161,23 @@ export default function SavedLogisticsSheets() {
             <NativeSelect.Indicator />
           </NativeSelect.Root>
           <Button size="xs" variant="outline" loading={isFetching} disabled={busy} onClick={() => { void refetch(); }}>Refresh</Button>
-          <Button size="xs" variant="outline" colorPalette="red" disabled={busy || !data?.some((row) => row.active)}
+          {allowed.edit && <Button size="xs" variant="outline" colorPalette="red" disabled={busy || !data?.some((row) => row.active)}
             onClick={() => setConfirmation({
               title: "Clear all active rows?",
               description: "This deactivates every active logistics row, including rows outside the current filter. Saved records remain available under Inactive rows.",
               label: "Clear Active Rows", danger: true,
               action: () => logisticsSheetService.clear(), successMessage: "All active logistics rows deactivated.",
-            })}>Clear Active Rows</Button>
+            })}>Clear Active Rows</Button>}
         </HStack>
       </HStack>
       {isLoading && <Text role="status" fontSize="xs">Loading saved sheets...</Text>}
       {error && <Text role="alert" color="fg.error" fontSize="xs">Could not load saved sheets: {getErrorMessage(error)}</Text>}
       {!isLoading && !error && !groups.length && <Text fontSize="xs" color="fg.muted">No saved sheets match this filter.</Text>}
       {groups.map(({ groupId, entries }) => (
-        <Box key={groupId} borderWidth="1px" borderRadius="sm" overflow="hidden" bg="bg.panel">
-          <HStack px={3} py={2} justify="space-between" bg="bg.muted" borderBottomWidth="1px">
+        <Box key={groupId} borderWidth="1px" borderRadius="xl" overflow="hidden" bg="bg.panel" boxShadow="card">
+          <HStack px={3} py={2} justify="space-between" borderBottomWidth="1px">
             <Text fontSize="xs" fontWeight="600">Sheet #{groupId} · {entries.length} row(s)</Text>
-            {entries.some((row) => !row.active) && <Button size="xs" colorPalette="green" variant="solid" borderRadius="lg" disabled={busy}
+            {allowed.edit && entries.some((row) => !row.active) && <Button size="xs" colorPalette="green" variant="solid" borderRadius="lg" disabled={busy}
               onClick={() => setConfirmation({
                 title: `Activate sheet #${groupId}?`, description: "All rows in this group will become active.",
                 label: "Activate Group", danger: false,
@@ -182,31 +185,31 @@ export default function SavedLogisticsSheets() {
               })}>Activate Group</Button>}
           </HStack>
           <Box overflowX="auto">
-            <Table.Root size="sm" minW="1100px" width="100%" tableLayout="fixed" fontSize="11px" css={{
+            <Table.Root size="sm" width="100%" fontSize="12px" css={{
               "& th, & td": { padding: "5px 7px", borderRight: "1px solid", borderColor: "border", height: "32px" },
-              "& th": { background: "bg.subtle", fontSize: "10px", textTransform: "uppercase", whiteSpace: "nowrap" },
+              "& th": { background: "tableHeaderBg", fontSize: "11px", textTransform: "uppercase", whiteSpace: "nowrap" },
               "& tbody tr:nth-of-type(even) td": { background: "bg.subtle" },
               "& th:last-child, & td:last-child": { borderRight: 0 },
             }}>
               <Table.Header><Table.Row>
-                {["#", "Challan", "Date", "From", "To", "Area", "BRN No.", "Box Wt.", "Gold Wt.", "Silver Wt.", "Status", "Actions"].map((label, index) => (
-                  <Table.ColumnHeader key={label} width={["3%", "6%", "8%", "12%", "12%", "16%", "8%", "6%", "6%", "6%", "6%", "11%"][index]}>{label}</Table.ColumnHeader>
+                {["#", "Challan", "Date", "From", "To", "Area", "BRN No.", "Box Wt.", "Gold Wt.", "Silver Wt.", "Status", "Actions"].map((label) => (
+                  <Table.ColumnHeader key={label}>{label}</Table.ColumnHeader>
                 ))}
               </Table.Row></Table.Header>
               <Table.Body>{entries.map((row, index) => (
                 <Table.Row key={row.id} opacity={row.active ? 1 : 0.65}>
                   <Table.Cell>{index + 1}</Table.Cell>
                   <Table.Cell>{row.challanId}</Table.Cell>
-                  <Table.Cell>{row.tranWt?.tranDate?.slice(0, 10) ?? "—"}</Table.Cell>
-                  <Table.Cell><Text truncate title={row.fromCompanyName ?? row.fromCompanyId}>{row.fromCompanyName ?? row.fromCompanyId}</Text></Table.Cell>
-                  <Table.Cell><Text truncate title={row.toCompanyName ?? row.toCompanyId}>{row.toCompanyName ?? row.toCompanyId}</Text></Table.Cell>
-                  <Table.Cell><Text truncate title={logisticsArea(row)}>{logisticsArea(row) || "—"}</Text></Table.Cell>
-                  <Table.Cell>{row.brnNo ?? "—"}</Table.Cell>
+                  <Table.Cell whiteSpace="nowrap">{row.tranWt?.tranDate?.slice(0, 10) ?? "—"}</Table.Cell>
+                  <Table.Cell><FitContent>{row.fromCompanyName ?? row.fromCompanyId}</FitContent></Table.Cell>
+                  <Table.Cell><FitContent>{row.toCompanyName ?? row.toCompanyId}</FitContent></Table.Cell>
+                  <Table.Cell><FitContent>{logisticsArea(row) || "—"}</FitContent></Table.Cell>
+                  <Table.Cell whiteSpace="nowrap">{row.brnNo ?? "—"}</Table.Cell>
                   <Table.Cell textAlign="right">{formatWeight(row.boxWt)}</Table.Cell>
                   <Table.Cell textAlign="right">{formatWeight(metalWeight(row, "GOLD"))}</Table.Cell>
                   <Table.Cell textAlign="right">{formatWeight(metalWeight(row, "SILVER"))}</Table.Cell>
                   <Table.Cell><Badge size="xs" borderRadius="full" colorPalette={row.active ? "green" : "gray"} variant="subtle">{row.active ? "Active" : "Inactive"}</Badge></Table.Cell>
-                  <Table.Cell><HStack gap={1}>
+                  <Table.Cell>{allowed.edit && <HStack gap={1}>
                     <Button size="xs" variant="ghost" px={1} disabled={busy} onClick={() => { void openEdit(row); }}>Edit</Button>
                     {row.active && <Button size="xs" variant="ghost" colorPalette="red" px={1} disabled={busy} onClick={() => setConfirmation({
                       title: "Deactivate logistics row?",
@@ -214,7 +217,7 @@ export default function SavedLogisticsSheets() {
                       label: "Deactivate", danger: true,
                       action: () => logisticsSheetService.deactivate(row.id), successMessage: `Logistics row #${row.id} deactivated.`,
                     })}>Deactivate</Button>}
-                  </HStack></Table.Cell>
+                  </HStack>}</Table.Cell>
                 </Table.Row>
               ))}</Table.Body>
               <Table.Footer><Table.Row fontWeight="600">

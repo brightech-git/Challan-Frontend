@@ -1,30 +1,34 @@
 "use client";
 
 import { useMemo, useState } from "react";
-import { Badge, Button, Dialog, Portal, useDisclosure } from "@chakra-ui/react";
+import { Button } from "@chakra-ui/react";
 import { LuPlus } from "react-icons/lu";
+import { PageActions } from "@/components/layout";
 import { DataTable } from "@/components/table";
 import { ColumnConfig } from "@/components/table/types";
-import { DynamicForm, FieldConfig, FormValues } from "@/components/form";
+import { FieldConfig, FormValues } from "@/components/form";
+import { MasterDialog, StatusBadge, useMasterDialog } from "@/components/master";
 import {
+  useAdminGuard,
   useCreateUser,
   useDeleteUser,
+  useMenuAccess,
+  useRoles,
   useUpdateUser,
+  useUserRoles,
   useUsers,
 } from "@/hooks";
 import { UserCreateInput, UserMaster, UserUpdateInput } from "@/types";
 
 /**
- * User Master CRUD page — follows the same DataTable + DynamicForm-in-Dialog
- * shape as the Company reference page. The one difference is the form
- * fields: create requires a password, edit instead offers optional
- * current/new password fields (matching UserCreateInput / UserUpdateInput).
+ * User Master: the list, with MasterDialog for adding and editing.
+ * Create requires a password; edit instead offers optional current/new password fields (matching UserCreateInput / UserUpdateInput).
+ * The backend always creates users as active, so only edit offers that field.
  */
 
 const createFields: FieldConfig[] = [
   { name: "name", label: "Name", type: "text", required: true, colSpan: 2 },
   { name: "password", label: "Password", type: "password", required: true, colSpan: 2 },
-  { name: "active", label: "Active", type: "checkbox", colSpan: 2 },
 ];
 
 const editFields: FieldConfig[] = [
@@ -42,53 +46,75 @@ const editFields: FieldConfig[] = [
 
 export default function UsersPage() {
   const [search, setSearch] = useState("");
-  const [editing, setEditing] = useState<UserMaster | null>(null);
-  const dialog = useDisclosure();
+  const form = useMasterDialog<UserMaster>();
+  const { editing } = form;
+  const [guardError, setGuardError] = useState<string | null>(null);
 
-  const { data, isLoading, error } = useUsers(search || undefined);
+  const allowed = useMenuAccess("USER_MASTER");
+  const { data: roles } = useRoles();
+  const { data: userRoles } = useUserRoles();
+  const checkAdmins = useAdminGuard();
+
+  const { data, isLoading, error, refetch, isFetching } = useUsers(search || undefined);
+  const { data: allUsers } = useUsers();
   const createUser = useCreateUser();
   const updateUser = useUpdateUser();
   const deleteUser = useDeleteUser();
 
   const columns: ColumnConfig<UserMaster>[] = useMemo(
     () => [
-      { key: "userId", header: "ID", width: 80 },
-      { key: "name", header: "Name", width: 220 },
+      { key: "userId", header: "ID" },
+      { key: "name", header: "Name" },
+      {
+        key: "role",
+        header: "Role",
+        render: (row) => {
+          const roleId = userRoles?.find((entry) => entry.userId === row.userId)?.roleId;
+          return roles?.find((role) => role.roleId === roleId)?.roleName ?? "—";
+        },
+      },
       {
         key: "active",
         header: "Active",
-        width: 100,
         render: (row) => (
-          <Badge colorPalette={row.active ? "green" : "gray"}>
-            {row.active ? "Active" : "Inactive"}
-          </Badge>
+          <StatusBadge active={row.active} />
         ),
       },
       {
         key: "createdAt",
         header: "Created",
-        width: 160,
         render: (row) => (row.createdAt ? new Date(row.createdAt).toLocaleString() : "—"),
       },
     ],
-    []
+    [roles, userRoles]
   );
 
-  const openCreate = () => {
-    setEditing(null);
-    dialog.setOpen(true);
+  const clearErrors = () => {
+    createUser.reset();
+    updateUser.reset();
+    setGuardError(null);
   };
 
   const openEdit = (row: UserMaster) => {
-    setEditing(row);
-    dialog.setOpen(true);
+    clearErrors();
+    form.edit(row);
+  };
+
+  const openCreate = () => {
+    clearErrors();
+    form.create();
   };
 
   const handleSubmit = async (values: FormValues) => {
     if (editing) {
+      const change = { name: String(values.name ?? ""), active: Boolean(values.active) };
+      const problem = checkAdmins({
+        users: allUsers?.map((user) => (user.userId === editing.userId ? { ...user, ...change } : user)),
+      });
+      setGuardError(problem);
+      if (problem) return;
       const input: UserUpdateInput = {
-        name: String(values.name ?? ""),
-        active: Boolean(values.active),
+        ...change,
         currentPassword: (values.currentPassword as string) || undefined,
         newPassword: (values.newPassword as string) || undefined,
       };
@@ -97,11 +123,11 @@ export default function UsersPage() {
       const input: UserCreateInput = {
         name: String(values.name ?? ""),
         password: String(values.password ?? ""),
-        active: Boolean(values.active),
+        active: true,
       };
       await createUser.mutateAsync(input);
     }
-    dialog.setOpen(false);
+    form.close();
   };
 
   const handleDelete = async (row: UserMaster) => {
@@ -111,7 +137,17 @@ export default function UsersPage() {
 
   return (
     <>
+      {allowed.add && (
+        <PageActions>
+          <Button size="sm" onClick={openCreate}>
+            <LuPlus /> Add New
+          </Button>
+        </PageActions>
+      )}
       <DataTable<UserMaster>
+        title="User List"
+        onRefresh={() => void refetch()}
+        isRefreshing={isFetching}
         columns={columns}
         data={data}
         rowKey={(row) => row.userId}
@@ -120,46 +156,24 @@ export default function UsersPage() {
         searchValue={search}
         onSearchChange={setSearch}
         searchPlaceholder="Search users..."
-        onEdit={openEdit}
+        onEdit={allowed.edit ? openEdit : undefined}
         onDelete={handleDelete}
-        headerActions={
-          <Button size="sm" onClick={openCreate}>
-            <LuPlus /> New User
-          </Button>
-        }
       />
-
-      <Dialog.Root
-        open={dialog.open}
-        onOpenChange={(details) => dialog.setOpen(details.open)}
-        size="lg"
-      >
-        <Portal>
-          <Dialog.Backdrop />
-          <Dialog.Positioner>
-            <Dialog.Content>
-              <Dialog.Header>
-                <Dialog.Title>{editing ? "Edit User" : "New User"}</Dialog.Title>
-              </Dialog.Header>
-              <Dialog.Body pb={6}>
-                <DynamicForm
-                  fields={editing ? editFields : createFields}
-                  defaultValues={editing ?? { active: true }}
-                  onSubmit={handleSubmit}
-                  onCancel={() => dialog.setOpen(false)}
-                  isSubmitting={createUser.isPending || updateUser.isPending}
-                  formError={
-                    (createUser.error as Error | undefined)?.message ??
-                    (updateUser.error as Error | undefined)?.message ??
-                    null
-                  }
-                  submitLabel={editing ? "Save changes" : "Create user"}
-                />
-              </Dialog.Body>
-            </Dialog.Content>
-          </Dialog.Positioner>
-        </Portal>
-      </Dialog.Root>
+      {form.open && (
+        <MasterDialog
+          key={form.version}
+          recordLabel="User"
+          fields={editing ? editFields : createFields}
+          defaultValues={editing}
+          editingName={editing?.name}
+          onSubmit={handleSubmit}
+          onClose={form.close}
+          onOpenRecords={() => void refetch()}
+          onNew={allowed.add ? openCreate : undefined}
+          isSubmitting={createUser.isPending || updateUser.isPending}
+          formError={guardError ?? createUser.error?.message ?? updateUser.error?.message}
+        />
+      )}
     </>
   );
 }
