@@ -1,6 +1,6 @@
 "use client";
 
-import { useEffect, useRef, useState, type KeyboardEvent } from "react";
+import { useEffect, useRef, useState, type FormEvent, type KeyboardEvent } from "react";
 import {
   Box,
   Button,
@@ -19,6 +19,8 @@ import { zodResolver } from "@hookform/resolvers/zod";
 import { FieldConfig, FormValues } from "./types";
 import { buildSchema } from "./buildSchema";
 import { statusSelectStyle } from "./statusSelectStyle";
+import { localDateString } from "@/lib/date";
+import { SuggestionInput } from "./SuggestionInput";
 
 export interface DynamicFormProps {
   /** Declarative field list — drives both the UI and validation. */
@@ -68,6 +70,9 @@ function sanitizeDefaultValues(
   const result: FormValues = { ...source };
 
   for (const field of fields) {
+    if (field.type === "date" && !Object.prototype.hasOwnProperty.call(source, field.name)) {
+      result[field.name] = localDateString();
+    }
     if (field.type !== "checkbox" && result[field.name] == null) {
       result[field.name] = "";
     }
@@ -130,9 +135,19 @@ export function DynamicForm({
     }
   }, [defaultValuesKey, defaultValues, fields, reset]);
 
-  const submit = handleSubmit(async (values) => {
-    await onSubmit(values);
-  });
+  const submissionPending = useRef(false);
+  const submit = async (event: FormEvent<HTMLFormElement>) => {
+    event.preventDefault();
+    if (isSubmitting || submissionPending.current) return;
+    submissionPending.current = true;
+    try {
+      await handleSubmit(async (values) => {
+        await onSubmit(values);
+      })(event);
+    } finally {
+      submissionPending.current = false;
+    }
+  };
 
   const formRef = useRef<HTMLFormElement>(null);
 
@@ -361,6 +376,13 @@ function renderControl(
       );
 
     default:
+      if (field.suggestions?.length) {
+        return <Controller control={control} name={field.name} render={({ field: input }) => (
+          <SuggestionInput suggestions={field.suggestions!} value={String(input.value ?? "")}
+            onChange={input.onChange} onBlur={input.onBlur} inputRef={input.ref} name={input.name}
+            label={field.label} placeholder={field.placeholder} disabled={field.disabled} size={size} />
+        )} />;
+      }
       return (
         <>
           <Input
@@ -368,16 +390,8 @@ function renderControl(
             type="text"
             placeholder={field.placeholder}
             autoComplete="off"
-            list={field.suggestions?.length ? `${field.name}-suggestions` : undefined}
             {...register(field.name)}
           />
-          {!!field.suggestions?.length && (
-            <datalist id={`${field.name}-suggestions`}>
-              {field.suggestions.map((value) => (
-                <option key={value} value={value} />
-              ))}
-            </datalist>
-          )}
         </>
       );
   }

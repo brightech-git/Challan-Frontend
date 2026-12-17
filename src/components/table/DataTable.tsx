@@ -17,6 +17,7 @@ import {
 import { LuChevronLeft, LuChevronRight, LuDownload, LuPencil, LuRotateCcw, LuSearch, LuTrash2 } from "react-icons/lu";
 import { FitContent } from "./FitContent";
 import { ColumnConfig } from "./types";
+import { TableExport } from "./TableExport";
 
 const MIN_COLUMN_WIDTH = 40;
 /** Marks the pinned Actions column, which other columns scroll under. */
@@ -168,6 +169,7 @@ export function DataTable<T>({
             </Button>
           )}
           {headerActions}
+          {title && <TableExport title={title} columns={columns} rows={allRows} pageRows={rows} disabled={isLoading || !!error || isRefreshing} />}
         </HStack>
       )}
 

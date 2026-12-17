@@ -2,19 +2,34 @@
 
 import { useMemo, useState } from "react";
 import { useQuery, useQueryClient } from "@tanstack/react-query";
-import { Badge, Box, Button, Checkbox, Dialog, Field, HStack, Input, NativeSelect, Portal, Stack, Table, Text } from "@chakra-ui/react";
-import { LuX, LuPrinter, LuFileDown, LuFileSpreadsheet } from "react-icons/lu";
+import { Badge, Box, Button, Dialog, Field, HStack, Input, NativeSelect, Portal, Stack, Table, Text } from "@chakra-ui/react";
+import { LuX } from "react-icons/lu";
+import { TableExport } from "@/components/table/TableExport";
+import type { ColumnConfig } from "@/components/table/types";
 import { FitContent } from "@/components/table";
 import { useMenuAccess } from "@/hooks";
 import { logisticsSheetService } from "@/services";
 import { getErrorMessage, toast } from "@/lib/toast";
 import { validLogisticsDecimal, type LogisticsSheet, type LogisticsSheetDetails } from "@/types/logisticsSheet";
 import LogisticsNavigation from "./LogisticsNavigation";
-import { getStoredUser } from "@/lib/auth-storage";
 import { logisticsArea, logisticsMetalWeight } from "@/lib/logisticsExport";
 
 const formatWeight = (value: string | number | null | undefined) => value == null ? "—" : Number(value).toFixed(3);
 const metalWeight = logisticsMetalWeight;
+
+const exportColumns: ColumnConfig<LogisticsSheetDetails>[] = [
+  { key: "groupId", header: "Sheet" },
+  { key: "challanId", header: "Challan" },
+  { key: "date", header: "Date", exportValue: (row) => row.tranWt?.tranDate?.slice(0, 10) ?? null },
+  { key: "from", header: "From", exportValue: (row) => row.fromCompanyName ?? row.fromCompanyId },
+  { key: "to", header: "To", exportValue: (row) => row.toCompanyName ?? row.toCompanyId },
+  { key: "area", header: "Area", exportValue: logisticsArea },
+  { key: "brnNo", header: "BRN No." },
+  { key: "boxWt", header: "Box Wt.", exportValue: (row) => row.boxWt == null ? null : Number(row.boxWt) },
+  { key: "goldWt", header: "Gold Wt.", exportValue: (row) => metalWeight(row, "GOLD") },
+  { key: "silverWt", header: "Silver Wt.", exportValue: (row) => metalWeight(row, "SILVER") },
+  { key: "active", header: "Status", exportValue: (row) => row.active ? "Active" : "Inactive" },
+];
 
 export default function SavedLogisticsSheets() {
   const queryClient = useQueryClient();
@@ -22,8 +37,6 @@ export default function SavedLogisticsSheets() {
   const [status, setStatus] = useState("all");
   const [groupFilter, setGroupFilter] = useState("");
   const [busy, setBusy] = useState(false);
-  const [exporting, setExporting] = useState<"print" | "pdf" | "excel" | null>(null);
-  const [groupBy, setGroupBy] = useState(false);
   const [confirmation, setConfirmation] = useState<{
     title: string; description: string; label: string; danger: boolean;
     action: () => Promise<unknown>; successMessage: string;
@@ -50,28 +63,6 @@ export default function SavedLogisticsSheets() {
     return [...grouped.entries()].sort(([a], [b]) => b - a)
       .map(([groupId, entries]) => ({ groupId, entries: entries.sort((a, b) => a.id - b.id) }));
   }, [data, groupFilter]);
-
-  const exportSheets = async (format: "print" | "pdf" | "excel") => {
-    if (exporting || !groups.length) return;
-    setExporting(format);
-    try {
-      const tools = await import("@/lib/logisticsExport");
-      const meta = {
-        generatedBy: getStoredUser()?.name ?? "Unknown user",
-        generatedAt: new Date(),
-        groupBy,
-        filter: `${status === "all" ? "All" : status === "active" ? "Active" : "Inactive"} rows${groupFilter.trim() ? ` | Group filter: ${groupFilter.trim()}` : ""}`,
-      };
-      if (format === "print") await tools.printLogisticsPdf(groups, meta);
-      else if (format === "pdf") await tools.downloadLogisticsPdf(groups, meta);
-      else await tools.downloadLogisticsExcel(groups, meta);
-      toast.success(format === "print" ? "Print document prepared" : `${format.toUpperCase()} export downloaded`, `${groups.length} displayed sheet(s) included.`);
-    } catch (error) {
-      toast.error("Could not export logistics sheets", getErrorMessage(error));
-    } finally {
-      setExporting(null);
-    }
-  };
 
   const refresh = () => queryClient.invalidateQueries({ queryKey: ["logisticsSheets"] });
 
@@ -137,18 +128,9 @@ export default function SavedLogisticsSheets() {
 
   return (
     <Stack gap={3}>
-      <LogisticsNavigation actions={<>
-        <Checkbox.Root size="sm" colorPalette="blue" checked={groupBy} disabled={!!exporting}
-          onCheckedChange={({ checked }) => setGroupBy(checked === true)} mr={2}>
-          <Checkbox.HiddenInput /><Checkbox.Control /><Checkbox.Label fontSize="xs" whiteSpace="nowrap">Group by sheet</Checkbox.Label>
-        </Checkbox.Root>
-        {allowed.print && <Button size="sm" borderRadius="lg" variant="outline" colorPalette="blue" loading={exporting === "print"}
-          disabled={!!exporting || !groups.length || isFetching || busy || !!error} onClick={() => { void exportSheets("print"); }}><LuPrinter />Print</Button>}
-        {allowed.print && <Button size="sm" borderRadius="lg" variant="outline" colorPalette="red" loading={exporting === "pdf"}
-          disabled={!!exporting || !groups.length || isFetching || busy || !!error} onClick={() => { void exportSheets("pdf"); }}><LuFileDown />PDF</Button>}
-        {allowed.excel && <Button size="sm" borderRadius="lg" variant="outline" colorPalette="green" loading={exporting === "excel"}
-          disabled={!!exporting || !groups.length || isFetching || busy || !!error} onClick={() => { void exportSheets("excel"); }}><LuFileSpreadsheet />Excel</Button>}
-      </>} />
+      <LogisticsNavigation actions={<TableExport title="Saved Logistics Sheets" columns={exportColumns}
+        rows={groups.flatMap((group) => group.entries)} pageRows={groups.flatMap((group) => group.entries)}
+        disabled={isLoading || isFetching || busy || !!error} />} />
       <HStack justify="space-between" wrap="wrap" gap={3}>
         <Text fontSize="xs" color="fg.muted">View groups and manage saved logistics rows</Text>
         <HStack gap={2} wrap="wrap">

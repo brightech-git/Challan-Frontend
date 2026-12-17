@@ -40,6 +40,7 @@ import { Company, TranType, TranWt, TranWtInput } from "@/types";
 import { tranWtService } from "@/services";
 import { getErrorMessage, toast } from "@/lib/toast";
 import CompanyPicker from "./CompanyPicker";
+import { localDateString } from "@/lib/date";
 
 /**
  * Transaction / Challan creation page.
@@ -85,7 +86,7 @@ interface DraftState {
 const emptyDraft: DraftState = {
   fromCompanyId: "",
   toCompanyId: "",
-  tranDate: new Date().toISOString().slice(0, 10),
+  tranDate: "",
   metalId: "",
   description: "",
   grsWt: "",
@@ -105,7 +106,7 @@ function toDraft(row: TranWt): DraftState {
   return {
     fromCompanyId: row.fromCompanyId,
     toCompanyId: row.toCompanyId,
-    tranDate: row.tranDate ? row.tranDate.slice(0, 10) : new Date().toISOString().slice(0, 10),
+    tranDate: row.tranDate ? row.tranDate.slice(0, 10) : localDateString(),
     metalId: row.metalId ?? "",
     description: row.description ?? "",
     grsWt: row.grsWt != null ? Number(row.grsWt).toFixed(3) : "",
@@ -148,7 +149,7 @@ export default function TranWtPage() {
   const [editing, setEditing] = useState<TranWt | null>(null);
   const [isLoadingDetail, setIsLoadingDetail] = useState(false);
   const editRequestRef = useRef(0);
-  const [draft, setDraft] = useState<DraftState>(emptyDraft);
+  const [draft, setDraft] = useState<DraftState>(() => ({ ...emptyDraft, tranDate: localDateString() }));
   const [formError, setFormError] = useState<string | null>(null);
   const [savedTransaction, setSavedTransaction] = useState<{ id: number; action: "created" | "updated" } | null>(null);
   const dialog = useDisclosure();
@@ -292,7 +293,7 @@ export default function TranWtPage() {
     editRequestRef.current += 1;
     setIsLoadingDetail(false);
     setEditing(null);
-    setDraft({ ...emptyDraft, header1: headerOptions[0]?.headerName1 ?? "" });
+    setDraft({ ...emptyDraft, tranDate: localDateString(), header1: headerOptions[0]?.headerName1 ?? "" });
     setFormError(null);
     dialog.setOpen(true);
   };

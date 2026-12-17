@@ -3,6 +3,7 @@
 import { useMemo, useState } from "react";
 import { Badge, Button, Field, HStack, Input, NativeSelect } from "@chakra-ui/react";
 import { z } from "zod";
+import { localDateString, todayDateRange } from "@/lib/date";
 import { FieldConfig, FormValues, type SelectOption } from "@/components/form";
 import { AddNewButton, MasterDialog, useMasterDialog } from "@/components/master";
 import { DataTable } from "@/components/table";
@@ -83,7 +84,7 @@ function FilterSelect({
 }
 
 export default function VendorPaymentsPage() {
-  const [filters, setFilters] = useState<VendorPaymentFilters>({});
+  const [filters, setFilters] = useState<VendorPaymentFilters>(todayDateRange);
   const form = useMasterDialog<VendorPayment>();
   const { editing } = form;
 
@@ -223,7 +224,7 @@ export default function VendorPaymentsPage() {
           <Field.Label fontSize="xs">To date</Field.Label>
           <Input size="sm" type="date" min={filters.fromDate} value={filters.toDate ?? ""} onChange={(event) => setFilter("toDate")(event.target.value)} />
         </Field.Root>
-        {hasFilters && <Button size="sm" variant="ghost" onClick={() => setFilters({})}>Clear filters</Button>}
+        {hasFilters && <Button size="sm" variant="ghost" onClick={() => setFilters(todayDateRange())}>Reset filters</Button>}
       </HStack>
 
       <DataTable<VendorPayment>
@@ -266,7 +267,7 @@ export default function VendorPaymentsPage() {
                   vendorId: String(editing.vendorId),
                   amount: String(editing.amount),
                 }
-              : { paymentDate: new Date().toLocaleDateString("en-CA"), paymentStatus: "Pending" }
+              : { paymentDate: localDateString(), paymentStatus: "Pending" }
           }
           editingName={editing ? `No ${editing.sno}` : undefined}
           onSubmit={handleSubmit}

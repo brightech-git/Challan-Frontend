@@ -25,7 +25,8 @@ export type MenuId =
   | "RECEIPT_GENERATION"
   | "LOGISTICS_CREATE"
   | "LOGISTICS_SAVED"
-  | "TRANSACTION_REPORT";
+  | "TRANSACTION_REPORT"
+  | "VENDOR_TRANSACTION_REPORT";
 
 export const yesNo = (value: unknown): YesNo => (value ? "Y" : "N");
 

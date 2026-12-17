@@ -1,9 +1,13 @@
 "use client";
 
-import { useEffect, useState } from "react";
+import { useEffect, useSyncExternalStore } from "react";
 import { useRouter } from "next/navigation";
 import { Center, Spinner } from "@chakra-ui/react";
 import { useAuth } from "@/hooks";
+
+const subscribeToHydration = () => () => {};
+const clientSnapshot = () => true;
+const serverSnapshot = () => false;
 
 /**
  * Wrap any protected route tree with this. Since the backend has no
@@ -16,18 +20,14 @@ import { useAuth } from "@/hooks";
  * client snapshot. Redirecting off of that first render — as this used
  * to do — could fire router.replace("/login") on an already-logged-in
  * user during a plain page refresh. Gating the redirect on `hasMounted`
- * (only flips true in an effect, i.e. after the client snapshot has been
- * read) defers the decision until we actually know the localStorage
+ * (using the client snapshot after hydration) defers the decision until
+ * we actually know the localStorage
  * state, so a refresh no longer bounces a logged-in user back to /login.
  */
 export function AuthGuard({ children }: { children: React.ReactNode }) {
   const { isAuthenticated } = useAuth();
   const router = useRouter();
-  const [hasMounted, setHasMounted] = useState(false);
-
-  useEffect(() => {
-    setHasMounted(true);
-  }, []);
+  const hasMounted = useSyncExternalStore(subscribeToHydration, clientSnapshot, serverSnapshot);
 
   useEffect(() => {
     if (hasMounted && !isAuthenticated) {

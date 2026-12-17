@@ -158,6 +158,7 @@ export function RecordTable({
     {
       key: "name",
       header: nameHeader,
+      exportValue: ({ record }) => record.name,
       render: ({ record, warning }) => (
         <>
           <Text fontWeight="medium">{record.name}</Text>
@@ -168,11 +169,12 @@ export function RecordTable({
     ...parentHeaders.map((header, level): ColumnConfig<RecordRow> => ({
       key: header,
       header,
+      exportValue: ({ parents }) => parents[level] ?? null,
       render: ({ parents }) =>
         parents[level] ? <Badge colorPalette={level === 0 ? "blue" : "green"}>{parents[level]}</Badge> : "—",
     })),
-    { key: "order", header: "Order", render: ({ record }) => record.displayOrder ?? "—" },
-    { key: "active", header: "Active", render: ({ record }) => <StatusBadge active={record.active} /> },
+    { key: "order", header: "Order", exportValue: ({ record }) => record.displayOrder ?? null, render: ({ record }) => record.displayOrder ?? "—" },
+    { key: "active", header: "Active", exportValue: ({ record }) => record.active ? "Active" : "Inactive", render: ({ record }) => <StatusBadge active={record.active} /> },
   ];
 
   return (

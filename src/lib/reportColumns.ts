@@ -7,6 +7,7 @@
 // everywhere automatically.
 
 import { TranWt } from "@/types";
+import { localDateString } from "./date";
 
 export type ColumnAlign = "left" | "right";
 
@@ -38,7 +39,7 @@ export const weight = (n: number) =>
 
 export const formatDate = (s?: string | null) => (s ? new Date(s).toLocaleDateString() : "");
 
-export const dateStr = (d: Date) => d.toISOString().slice(0, 10);
+export const dateStr = localDateString;
 
 export const REPORT_COLUMNS: ReportColumn[] = [
   { key: "id", label: "ID", getValue: (r) => String(r.id) },

@@ -122,3 +122,7 @@ export const VENDOR_PAYMENT = {
   ROOT: "/vendorpaymentdetails",
   BY_ID: (sno: number) => `/vendorpaymentdetails/${sno}`,
 } as const;
+
+export const REPORTS = {
+  TRANSFER_LETTER: "/reports/transfer-letter",
+} as const;

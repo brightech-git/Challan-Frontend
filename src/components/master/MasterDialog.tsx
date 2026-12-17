@@ -149,6 +149,7 @@ export function MasterDialog({
             fields={fields}
             defaultValues={defaultValues}
             onSubmit={onSubmit}
+            isSubmitting={frame.isSubmitting}
             formError={formError}
           />
         )
