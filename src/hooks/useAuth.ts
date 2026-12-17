@@ -5,7 +5,7 @@ import { useRouter } from "next/navigation";
 import { userService } from "@/services";
 import { authStore, clearStoredUser, setStoredUser } from "@/lib/auth-storage";
 import { AuthUser, LoginInput } from "@/types";
-import { isAdministratorName, toFlags } from "@/lib/permissions";
+import { toFlags } from "@/lib/permissions";
 import { toast } from "@/lib/toast";
 
 /**
@@ -38,8 +38,7 @@ export function useAuth() {
       setLoginError(null);
       try {
         const loggedInUser = await userService.login(input);
-        const adminAccess = isAdministratorName(loggedInUser.name) ? "Y" : loggedInUser.adminAccess;
-        if (!adminAccess) {
+        if (!loggedInUser.adminAccess) {
           throw new Error("The server didn't send your access rights. Update the backend, then sign in again.");
         }
         const authUser: AuthUser = {
@@ -47,7 +46,7 @@ export function useAuth() {
           name: loggedInUser.name,
           active: loggedInUser.active,
           roleName: loggedInUser.roleName ?? null,
-          adminAccess,
+          adminAccess: loggedInUser.adminAccess,
           paths: (loggedInUser.paths ?? []).map((row) => ({
             roleId: row.roleId,
             menuId: row.menuId,

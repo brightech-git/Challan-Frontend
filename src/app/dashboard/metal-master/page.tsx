@@ -4,12 +4,12 @@ import { useMemo, useState } from "react";
 import { DataTable } from "@/components/table";
 import { ColumnConfig } from "@/components/table/types";
 import { FieldConfig, FormValues } from "@/components/form";
-import { MasterLayout, StatusBadge, useMasterForm } from "@/components/master";
+import { AddNewButton, MasterDialog, StatusBadge, useMasterDialog } from "@/components/master";
 import { useCreateMetalMast, useMenuAccess, useMetalMasts, useUpdateMetalMast } from "@/hooks";
 import { MetalMast, MetalMastInput } from "@/types";
 
 /**
- * Metal Master CRUD page — follows the same MasterLayout + DataTable
+ * Metal Master CRUD page — follows the same DataTable + MasterDialog
  * shape as Company/Users. Note the backend has no delete endpoint for
  * metals (see metalMastService), so deactivating a metal is done via the
  * "Active" checkbox on edit rather than a delete action — DataTable's
@@ -37,7 +37,7 @@ const metalFields: FieldConfig[] = [
 
 export default function MetalMasterPage() {
   const [search, setSearch] = useState("");
-  const form = useMasterForm<MetalMast>();
+  const form = useMasterDialog<MetalMast>();
   const { editing } = form;
   const allowed = useMenuAccess("METAL_MASTER");
 
@@ -72,9 +72,9 @@ export default function MetalMasterPage() {
     form.edit(row);
   };
 
-  const exit = () => {
+  const openCreate = () => {
     clearErrors();
-    form.reset();
+    form.create();
   };
 
   const handleSubmit = async (values: FormValues) => {
@@ -96,22 +96,12 @@ export default function MetalMasterPage() {
     } else {
       await createMetal.mutateAsync(input);
     }
-    form.reset();
+    form.close();
   };
 
   return (
-    <MasterLayout
-      title="Metal Master"
-      version={form.version}
-      fields={metalFields}
-      defaultValues={editing ?? { active: true }}
-      editingName={editing?.metalName}
-      canAdd={allowed.add}
-      onSubmit={handleSubmit}
-      onExit={exit}
-      isSubmitting={createMetal.isPending || updateMetal.isPending}
-      formError={createMetal.error?.message ?? updateMetal.error?.message}
-    >
+    <>
+      {allowed.add && <AddNewButton onClick={openCreate} />}
       <DataTable<MetalMast>
         title="Metal List"
         onRefresh={() => void refetch()}
@@ -126,6 +116,21 @@ export default function MetalMasterPage() {
         searchPlaceholder="Search metals..."
         onEdit={allowed.edit ? openEdit : undefined}
       />
-    </MasterLayout>
+      {form.open && (
+        <MasterDialog
+          key={form.version}
+          recordLabel="Metal"
+          fields={metalFields}
+          defaultValues={editing ?? { active: true }}
+          editingName={editing?.metalName}
+          onSubmit={handleSubmit}
+          onClose={form.close}
+          onOpenRecords={() => void refetch()}
+          onNew={allowed.add ? openCreate : undefined}
+          isSubmitting={createMetal.isPending || updateMetal.isPending}
+          formError={createMetal.error?.message ?? updateMetal.error?.message}
+        />
+      )}
+    </>
   );
 }

@@ -31,13 +31,6 @@ export const yesNo = (value: unknown): YesNo => (value ? "Y" : "N");
 
 export const isActiveAdminRole = (role: Role) => role.active === "Y" && role.adminAccess === "Y";
 
-/**
- * These users get full access whatever their role. The backend does this for
- * "administrator"; "kiruba" is this app's own rule (see useAuth).
- */
-export const isAdministratorName = (name: string) =>
-  ["kiruba", "administrator"].includes(name.trim().toLowerCase());
-
 /** Users holding an active admin role. */
 export function getAdminUserIds(roles: Role[], userRoles: UserRole[]): number[] {
   const adminRoleIds = new Set(roles.filter(isActiveAdminRole).map((role) => role.roleId));

@@ -16,9 +16,9 @@ import {
 } from "@chakra-ui/react";
 import { useForm, Controller, DefaultValues } from "react-hook-form";
 import { zodResolver } from "@hookform/resolvers/zod";
-import { LuLogOut, LuSave } from "react-icons/lu";
 import { FieldConfig, FormValues } from "./types";
 import { buildSchema } from "./buildSchema";
+import { statusSelectStyle } from "./statusSelectStyle";
 
 export interface DynamicFormProps {
   /** Declarative field list — drives both the UI and validation. */
@@ -194,7 +194,7 @@ export function DynamicForm({
                   flexDirection={horizontal ? "row" : undefined}
                 >
                   {(horizontal || field.type !== "checkbox") && (
-                    <Field.Label {...(horizontal && { w: "108px", flexShrink: 0, pt: 1.5, fontSize: "13px" })}>
+                    <Field.Label {...(horizontal && { w: "120px", flexShrink: 0, pt: 1.5, fontSize: "13px" })}>
                       {field.label}
                       {field.required && <Field.RequiredIndicator />}
                     </Field.Label>
@@ -220,24 +220,18 @@ export function DynamicForm({
           </Field.Root>
         )}
 
-        {!hideActions && <HStack justify={horizontal ? "center" : "flex-end"} gap={horizontal ? 2 : 3}>
-          <Button type="submit" size={horizontal ? "sm" : undefined} loading={isSubmitting} flex={submitFullWidth ? 1 : undefined}>
-            {horizontal && <LuSave aria-hidden="true" />}
-            {submitLabel}
-          </Button>
-          {onCancel && (
-            <Button
-              type="button"
-              size={horizontal ? "sm" : undefined}
-              variant={horizontal ? "outline" : "ghost"}
-              onClick={onCancel}
-              disabled={isSubmitting}
-            >
-              {horizontal && <LuLogOut aria-hidden="true" />}
-              {cancelLabel}
+        {!hideActions && (
+          <HStack justify="flex-end" gap={3}>
+            <Button type="submit" loading={isSubmitting} flex={submitFullWidth ? 1 : undefined}>
+              {submitLabel}
             </Button>
-          )}
-        </HStack>}
+            {onCancel && (
+              <Button type="button" variant="ghost" onClick={onCancel} disabled={isSubmitting}>
+                {cancelLabel}
+              </Button>
+            )}
+          </HStack>
+        )}
       </Stack>
     </form>
   );
@@ -284,11 +278,7 @@ function renderControl(
                   value={value ? "Y" : "N"}
                   onChange={(event) => onChange(event.target.value === "Y")}
                   onBlur={onBlur}
-                  {...(isStatus && {
-                    bg: value ? "green.subtle" : "red.subtle",
-                    color: value ? "green.fg" : "red.fg",
-                    fontWeight: "medium",
-                  })}
+                  {...(isStatus && statusSelectStyle(!!value))}
                 >
                   <option value="Y">{isStatus ? "Active" : "Yes"}</option>
                   <option value="N">{isStatus ? "Inactive" : "No"}</option>

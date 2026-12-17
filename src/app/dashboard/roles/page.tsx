@@ -6,7 +6,7 @@ import NextLink from "next/link";
 import { LuShieldCheck } from "react-icons/lu";
 import { z } from "zod";
 import { FieldConfig, FormValues } from "@/components/form";
-import { MasterLayout, StatusBadge, useMasterForm } from "@/components/master";
+import { AddNewButton, MasterDialog, StatusBadge, useMasterDialog } from "@/components/master";
 import { DataTable } from "@/components/table";
 import { ColumnConfig } from "@/components/table/types";
 import { ConfirmDelete } from "@/components/ui/confirm-delete";
@@ -39,7 +39,7 @@ const fields: FieldConfig[] = [
 
 export default function RolesPage() {
   const [search, setSearch] = useState("");
-  const form = useMasterForm<Role>();
+  const form = useMasterDialog<Role>();
   const { editing } = form;
   const [guardError, setGuardError] = useState<string | null>(null);
 
@@ -91,14 +91,9 @@ export default function RolesPage() {
     form.edit(role);
   };
 
-  const exit = () => {
+  const openCreate = () => {
     clearErrors();
-    form.reset();
-  };
-
-  const deleteAndExit = async (role: Role) => {
-    await deleteRole.mutateAsync(role.roleId);
-    if (editing?.roleId === role.roleId) exit();
+    form.create();
   };
 
   const handleSubmit = (values: FormValues) => {
@@ -116,31 +111,13 @@ export default function RolesPage() {
     }
     saveRole.mutate(
       { roleId: editing?.roleId, input },
-      { onSuccess: form.reset }
+      { onSuccess: form.close }
     );
   };
 
   return (
-    <MasterLayout
-      title="Role Master"
-      version={form.version}
-      fields={fields}
-      defaultValues={
-        editing
-          ? {
-              roleName: editing.roleName,
-              adminAccess: editing.adminAccess === "Y",
-              active: editing.active === "Y",
-            }
-          : { active: true }
-      }
-      editingName={editing?.roleName}
-      canAdd={allowed.add}
-      onSubmit={handleSubmit}
-      onExit={exit}
-      isSubmitting={saveRole.isPending}
-      formError={guardError ?? saveRole.error?.message}
-    >
+    <>
+      {allowed.add && <AddNewButton onClick={openCreate} />}
       <DataTable<Role>
         title="Role List"
         onRefresh={() => void refetch()}
@@ -168,12 +145,35 @@ export default function RolesPage() {
               <ConfirmDelete
                 title={`Delete ${row.roleName}?`}
                 description="This also deletes the role's permissions. A role that users still have can't be deleted."
-                onConfirm={() => deleteAndExit(row)}
+                onConfirm={() => deleteRole.mutateAsync(row.roleId)}
               />
             )}
           </>
         )}
       />
-    </MasterLayout>
+      {form.open && (
+        <MasterDialog
+          key={form.version}
+          recordLabel="Role"
+          fields={fields}
+          defaultValues={
+            editing
+              ? {
+                  roleName: editing.roleName,
+                  adminAccess: editing.adminAccess === "Y",
+                  active: editing.active === "Y",
+                }
+              : { active: true }
+          }
+          editingName={editing?.roleName}
+          onSubmit={handleSubmit}
+          onClose={form.close}
+          onOpenRecords={() => void refetch()}
+          onNew={allowed.add ? openCreate : undefined}
+          isSubmitting={saveRole.isPending}
+          formError={guardError ?? saveRole.error?.message}
+        />
+      )}
+    </>
   );
 }

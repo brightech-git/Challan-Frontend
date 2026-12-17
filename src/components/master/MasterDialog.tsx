@@ -1,14 +1,13 @@
 "use client";
 
-import { useId, type KeyboardEvent } from "react";
+import { useId, type KeyboardEvent, type ReactNode } from "react";
 import { usePathname } from "next/navigation";
 import { Button, Center, CloseButton, Dialog, HStack, Kbd, Portal, Spinner, Text } from "@chakra-ui/react";
 import { LuSave, LuX } from "react-icons/lu";
 import { DynamicForm, type DynamicFormProps } from "@/components/form";
 import { getCurrentPage } from "@/components/layout/nav-items";
 
-export interface MasterDialogProps
-  extends Pick<DynamicFormProps, "fields" | "defaultValues" | "onSubmit" | "isSubmitting" | "formError"> {
+export interface MasterDialogFrameProps {
   /** What one record is called, e.g. "User". */
   recordLabel: string;
   /** Name of the record being edited; leave out for a new record. */
@@ -20,25 +19,24 @@ export interface MasterDialogProps
   onOpenRecords?: () => void;
   /** F3: starts another new record. Leave out when the user may not add. */
   onNew?: () => void;
-  /** Set while the form's own options are loading. */
-  formLoading?: boolean;
+  isSubmitting?: boolean;
+  saveDisabled?: boolean;
+  /** Renders the form, which must use the given id so Save can submit it. */
+  children: (formId: string) => ReactNode;
 }
 
-/**
- * Compact entry form of a master page. Render it only while open, keyed by
- * useMasterDialog's version, so each opening starts fresh.
- */
-export function MasterDialog({
+/** Compact master pop-up: title with shortcut keys, the form, then Close and Save. */
+export function MasterDialogFrame({
   recordLabel,
   editingName,
   columns = 1,
   onClose,
   onOpenRecords,
   onNew,
-  formLoading,
-  isSubmitting,
-  ...form
-}: MasterDialogProps) {
+  isSubmitting = false,
+  saveDisabled = false,
+  children,
+}: MasterDialogFrameProps) {
   const Icon = getCurrentPage(usePathname())?.icon;
   const formId = useId();
   const editing = editingName !== undefined;
@@ -48,7 +46,9 @@ export function MasterDialog({
     {
       key: "F1",
       label: saveLabel,
-      run: () => (document.getElementById(formId) as HTMLFormElement | null)?.requestSubmit(),
+      run: () => {
+        if (!saveDisabled) (document.getElementById(formId) as HTMLFormElement | null)?.requestSubmit();
+      },
     },
     ...(onOpenRecords ? [{ key: "F2", label: "Open", run: () => { onClose(); onOpenRecords(); } }] : []),
     ...(onNew ? [{ key: "F3", label: "New", run: onNew }] : []),
@@ -93,11 +93,7 @@ export function MasterDialog({
               </HStack>
             </Dialog.Header>
             <Dialog.Body px={4} py={4}>
-              {formLoading ? (
-                <Center py={6}><Spinner /></Center>
-              ) : (
-                <DynamicForm {...form} id={formId} layout="horizontal" columns={columns} hideActions />
-              )}
+              {children(formId)}
             </Dialog.Body>
             <Dialog.Footer bg="bg.subtle" px={4} py={2.5} justifyContent="space-between">
               <Text fontSize="xs" color="fg.muted" truncate>{recordLabel}</Text>
@@ -105,7 +101,7 @@ export function MasterDialog({
                 <Button size="sm" variant="outline" disabled={isSubmitting} onClick={onClose}>
                   <LuX aria-hidden="true" /> Close
                 </Button>
-                <Button size="sm" type="submit" form={formId} loading={isSubmitting} disabled={formLoading}>
+                <Button size="sm" type="submit" form={formId} loading={isSubmitting} disabled={saveDisabled}>
                   <LuSave aria-hidden="true" /> {saveLabel}
                 </Button>
               </HStack>
@@ -117,5 +113,46 @@ export function MasterDialog({
         </Dialog.Positioner>
       </Portal>
     </Dialog.Root>
+  );
+}
+
+export interface MasterDialogProps
+  extends Omit<MasterDialogFrameProps, "children" | "saveDisabled">,
+    Pick<DynamicFormProps, "fields" | "defaultValues" | "onSubmit" | "formError"> {
+  /** Set while the form's own options are loading. */
+  formLoading?: boolean;
+}
+
+/**
+ * Entry form of a master page. Render it only while open, keyed by
+ * useMasterDialog's version, so each opening starts fresh.
+ */
+export function MasterDialog({
+  fields,
+  defaultValues,
+  onSubmit,
+  formError,
+  formLoading,
+  ...frame
+}: MasterDialogProps) {
+  return (
+    <MasterDialogFrame {...frame} saveDisabled={formLoading}>
+      {(formId) =>
+        formLoading ? (
+          <Center py={6}><Spinner /></Center>
+        ) : (
+          <DynamicForm
+            id={formId}
+            layout="horizontal"
+            columns={frame.columns ?? 1}
+            hideActions
+            fields={fields}
+            defaultValues={defaultValues}
+            onSubmit={onSubmit}
+            formError={formError}
+          />
+        )
+      }
+    </MasterDialogFrame>
   );
 }

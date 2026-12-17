@@ -3,7 +3,7 @@
 import { useState } from "react";
 import { Text } from "@chakra-ui/react";
 import { FieldConfig, FormValues } from "@/components/form";
-import { MasterLayout, StatusBadge, useMasterForm } from "@/components/master";
+import { AddNewButton, MasterDialog, StatusBadge, useMasterDialog } from "@/components/master";
 import { DataTable } from "@/components/table";
 import { ColumnConfig } from "@/components/table/types";
 import { ConfirmDelete } from "@/components/ui/confirm-delete";
@@ -14,7 +14,7 @@ import type { UserRole } from "@/types";
 export default function UserRolesPage() {
   const [search, setSearch] = useState("");
   const [guardError, setGuardError] = useState<string | null>(null);
-  const form = useMasterForm<UserRole>();
+  const form = useMasterDialog<UserRole>();
   const { editing } = form;
 
   const allowed = useMenuAccess("USER_ROLES");
@@ -80,14 +80,16 @@ export default function UserRolesPage() {
     },
   ];
 
+  const refresh = () => void Promise.all([userRoles.refetch(), users.refetch(), roles.refetch()]);
+
   const clearErrors = () => {
     setUserRole.reset();
     setGuardError(null);
   };
 
-  const exit = () => {
+  const openCreate = () => {
     clearErrors();
-    form.reset();
+    form.create();
   };
 
   /** Why this change isn't allowed, if it isn't. */
@@ -102,7 +104,7 @@ export default function UserRolesPage() {
     const problem = problemWith(userId, roleId);
     setGuardError(problem);
     if (problem) return;
-    setUserRole.mutate({ userId, currentRoleId: editing?.roleId ?? null, roleId }, { onSuccess: form.reset });
+    setUserRole.mutate({ userId, currentRoleId: editing?.roleId ?? null, roleId }, { onSuccess: form.close });
   };
 
   const handleDelete = async ({ userId, roleId }: UserRole) => {
@@ -112,26 +114,14 @@ export default function UserRolesPage() {
       throw new Error(problem);
     }
     await setUserRole.mutateAsync({ userId, currentRoleId: roleId, roleId: null });
-    if (editing?.userId === userId) exit();
   };
 
   return (
-    <MasterLayout
-      title="User Role Assignment"
-      version={form.version}
-      fields={fields}
-      defaultValues={editing ? { userId: String(editing.userId), roleId: String(editing.roleId) } : null}
-      editingName={editing ? userName(editing.userId) : undefined}
-      canAdd={allowed.edit}
-      onSubmit={handleSubmit}
-      onExit={exit}
-      isSubmitting={setUserRole.isPending}
-      formLoading={users.isLoading || roles.isLoading || userRoles.isLoading}
-      formError={guardError ?? setUserRole.error?.message}
-    >
+    <>
+      {allowed.edit && <AddNewButton onClick={openCreate} />}
       <DataTable<UserRole>
         title="User Role List"
-        onRefresh={() => void Promise.all([userRoles.refetch(), users.refetch(), roles.refetch()])}
+        onRefresh={refresh}
         isRefreshing={userRoles.isFetching}
         columns={columns}
         data={rows}
@@ -162,6 +152,22 @@ export default function UserRolesPage() {
             : undefined
         }
       />
-    </MasterLayout>
+      {form.open && (
+        <MasterDialog
+          key={form.version}
+          recordLabel="User Role"
+          fields={fields}
+          defaultValues={editing ? { userId: String(editing.userId), roleId: String(editing.roleId) } : null}
+          editingName={editing ? userName(editing.userId) : undefined}
+          onSubmit={handleSubmit}
+          onClose={form.close}
+          onOpenRecords={refresh}
+          onNew={allowed.edit ? openCreate : undefined}
+          isSubmitting={setUserRole.isPending}
+          formLoading={users.isLoading || roles.isLoading || userRoles.isLoading}
+          formError={guardError ?? setUserRole.error?.message}
+        />
+      )}
+    </>
   );
 }

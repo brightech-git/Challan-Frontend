@@ -1,13 +1,10 @@
 "use client";
 
 import { useMemo, useState } from "react";
-import { Button } from "@chakra-ui/react";
-import { LuPlus } from "react-icons/lu";
-import { PageActions } from "@/components/layout";
 import { DataTable } from "@/components/table";
 import { ColumnConfig } from "@/components/table/types";
 import { FieldConfig, FormValues } from "@/components/form";
-import { MasterDialog, StatusBadge, useMasterDialog } from "@/components/master";
+import { AddNewButton, MasterDialog, StatusBadge, useMasterDialog } from "@/components/master";
 import {
   useAdminGuard,
   useCreateUser,
@@ -137,13 +134,7 @@ export default function UsersPage() {
 
   return (
     <>
-      {allowed.add && (
-        <PageActions>
-          <Button size="sm" onClick={openCreate}>
-            <LuPlus /> Add New
-          </Button>
-        </PageActions>
-      )}
+      {allowed.add && <AddNewButton onClick={openCreate} />}
       <DataTable<UserMaster>
         title="User List"
         onRefresh={() => void refetch()}

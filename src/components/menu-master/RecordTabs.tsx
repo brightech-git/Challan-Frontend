@@ -1,11 +1,18 @@
 "use client";
 
-import { useState } from "react";
-import { Badge, Box, Checkbox, Stack, Text } from "@chakra-ui/react";
-import { useAddContents, useDeleteMenuRecord, useMenuAccess, useSaveMenuRecord } from "@/hooks";
+import { useState, type ReactNode } from "react";
+import { Badge, Checkbox, HStack, Stack, Text } from "@chakra-ui/react";
+import { AddNewButton } from "@/components/master";
+import {
+  useAddContents,
+  useDeleteMenuRecord,
+  useMenuAccess,
+  useMenuRecords,
+  useSaveMenuRecord,
+} from "@/hooks";
 import { appPages, appSections, nameKey, nextOrder, subSectionsOf } from "@/lib/menu-sections";
 import type { MenuRecord, MenuTarget, ModuleRecord } from "@/types";
-import { FormHeader, OrderAndStatus, PanelLabel, PanelSelect, RecordTable, SaveButton, Split } from "./panels";
+import { FormSelect, OrderAndStatus, RecordDialog, RecordTable, rowLabelStyle } from "./panels";
 
 interface TabProps {
   modules: ModuleRecord[];
@@ -21,23 +28,43 @@ interface Draft {
 
 const emptyDraft: Draft = { name: "", order: "", active: true };
 
-/** The entry form's state, and saving and deleting for one level of the menu. */
-function useRecordForm(kind: MenuTarget["kind"]) {
+/**
+ * The pop-up's state, and saving and deleting for one level of the menu.
+ * `onNew` clears whatever else the tab keeps for a new record.
+ */
+function useRecordForm(kind: MenuTarget["kind"], onNew?: () => void) {
   const allowed = useMenuAccess("MENU_MASTER");
+  const { refetch } = useMenuRecords();
   const save = useSaveMenuRecord();
   const remove = useDeleteMenuRecord();
+  const [open, setOpen] = useState(false);
   const [draft, setDraft] = useState(emptyDraft);
   const { record } = draft;
-  const reset = () => setDraft(emptyDraft);
+
+  const close = () => setOpen(false);
+  const create = () => {
+    onNew?.();
+    setDraft(emptyDraft);
+    setOpen(true);
+  };
 
   return {
-    allowed,
     draft,
     record,
-    reset,
+    open,
+    create,
+    close,
+    canAdd: allowed.add,
     change: (change: Partial<Draft>) => setDraft((current) => ({ ...current, ...change })),
     isValid: !!draft.name && (!record || /^\d{1,4}$/.test(draft.order)),
-    saving: save.isPending,
+    /** For RecordDialog. */
+    dialogProps: {
+      editingName: record?.name,
+      onClose: close,
+      onOpenRecords: () => void refetch(),
+      onNew: allowed.add ? create : undefined,
+      isSubmitting: save.isPending,
+    },
     /** `siblings` decide where a new record goes. */
     submit: (target: MenuTarget, siblings: MenuRecord[]) =>
       save.mutate(
@@ -50,21 +77,20 @@ function useRecordForm(kind: MenuTarget["kind"]) {
             active: draft.active,
           },
         },
-        { onSuccess: reset }
+        { onSuccess: close }
       ),
-    edit: (next: MenuRecord) =>
-      setDraft({
-        record: next,
-        name: next.name,
-        order: String(next.displayOrder ?? 0),
-        active: next.active,
-      }),
-    deleteRecord: allowed.del
-      ? async ({ id }: MenuRecord) => {
-          await remove.mutateAsync({ kind, id });
-          if (record?.id === id) reset();
+    edit: allowed.edit
+      ? (next: MenuRecord) => {
+          setDraft({
+            record: next,
+            name: next.name,
+            order: String(next.displayOrder ?? 0),
+            active: next.active,
+          });
+          setOpen(true);
         }
       : undefined,
+    deleteRecord: allowed.del ? ({ id }: MenuRecord) => remove.mutateAsync({ kind, id }) : undefined,
   };
 }
 
@@ -80,55 +106,63 @@ function nameOptions(sidebarNames: string[], used: MenuRecord[], current?: strin
 
 const toOptions = (records: MenuRecord[]) => records.map(({ id, name }) => ({ label: name, value: String(id) }));
 
+function FixedValue({ label, children }: { label: string; children: ReactNode }) {
+  return (
+    <HStack gap={1.5} align="start">
+      <Text {...rowLabelStyle}>{label}</Text>
+      <Text fontSize="sm" fontWeight="semibold" pt={1.5}>{children}</Text>
+    </HStack>
+  );
+}
+
 export function ModuleTab({ modules }: TabProps) {
   const form = useRecordForm("module");
-  const { allowed, draft, record } = form;
+  const { draft, record } = form;
   const options = nameOptions(appSections.map(({ label }) => label), modules, record?.name);
 
   return (
-    <Split
-      form={(allowed.add || record) && (
-        <>
-          <FormHeader title="Module" editing={!!record} onReset={form.reset} />
-          <PanelSelect
-            label="Select Module"
-            value={draft.name}
-            placeholder="Choose from Sidebar"
-            options={options}
-            onChange={(name) => form.change({ name })}
-          />
-          {!options.length && <Text fontSize="xs" color="fg.muted">Every sidebar section is already a module.</Text>}
-          {record && <OrderAndStatus order={draft.order} active={draft.active} onChange={form.change} />}
-          <SaveButton
-            label="Module"
-            colorPalette="blue"
-            editing={!!record}
-            disabled={!form.isValid}
-            loading={form.saving}
-            onClick={() => form.submit({ kind: "module" }, modules)}
-          />
-        </>
-      )}
-    >
+    <>
+      {form.canAdd && <AddNewButton onClick={form.create} />}
       <RecordTable
-        title="All Modules"
+        title="Module List"
         nameHeader="Module Name"
         parentHeaders={[]}
-        colorPalette="blue"
         rows={modules.map((entry) => ({ record: entry, parents: [] }))}
         deleteNote="A module can only be deleted when nothing is inside it."
-        onEdit={allowed.edit ? form.edit : undefined}
+        onEdit={form.edit}
         onDelete={form.deleteRecord}
       />
-    </Split>
+      {form.open && (
+        <RecordDialog
+          recordLabel="Module"
+          {...form.dialogProps}
+          canSave={form.isValid}
+          onSave={() => form.submit({ kind: "module" }, modules)}
+        >
+          <FormSelect
+            label="Module"
+            required
+            value={draft.name}
+            placeholder="Choose from sidebar"
+            options={options}
+            helperText={options.length ? undefined : "Every sidebar section is already a module."}
+            onChange={(name) => form.change({ name })}
+          />
+          {record && <OrderAndStatus order={draft.order} active={draft.active} onChange={form.change} />}
+        </RecordDialog>
+      )}
+    </>
   );
 }
 
 export function SubModuleTab({ modules }: TabProps) {
-  const form = useRecordForm("subModule");
-  const { allowed, draft, record } = form;
   const [moduleId, setModuleId] = useState("");
-  const selected = modules.find(({ id }) => String(id) === moduleId);
+  const form = useRecordForm("subModule", () => setModuleId(""));
+  const { draft, record } = form;
+  // A sub-module can't be moved to another module.
+  const selected = record
+    ? modules.find(({ subModules }) => subModules.some(({ id }) => id === record.id))
+    : modules.find(({ id }) => String(id) === moduleId);
   const options = nameOptions(
     subSectionsOf(pagesOf(selected?.name) ?? []),
     selected?.subModules ?? [],
@@ -136,75 +170,71 @@ export function SubModuleTab({ modules }: TabProps) {
   );
 
   return (
-    <Split
-      form={(allowed.add || record) && (
-        <>
-          <FormHeader title="Sub Module" editing={!!record} onReset={form.reset} />
-          <PanelSelect
-            label="Module"
-            value={moduleId}
-            placeholder="Select Module"
-            options={toOptions(modules)}
-            onChange={(id) => {
-              setModuleId(id);
-              form.reset();
-            }}
-          />
+    <>
+      {form.canAdd && <AddNewButton onClick={form.create} />}
+      <RecordTable
+        title="Sub Module List"
+        nameHeader="Sub Module"
+        parentHeaders={["Module"]}
+        rows={modules.flatMap((entry) => entry.subModules.map((sub) => ({ record: sub, parents: [entry.name] })))}
+        deleteNote="A sub-module can only be deleted when nothing is inside it."
+        onEdit={form.edit}
+        onDelete={form.deleteRecord}
+      />
+      {form.open && (
+        <RecordDialog
+          recordLabel="Sub Module"
+          {...form.dialogProps}
+          canSave={!!selected && form.isValid}
+          onSave={() => selected && form.submit({ kind: "subModule", moduleId: selected.id }, selected.subModules)}
+        >
+          {record ? (
+            <FixedValue label="Module">{selected?.name}</FixedValue>
+          ) : (
+            <FormSelect
+              label="Module"
+              required
+              value={moduleId}
+              placeholder="Select module"
+              options={toOptions(modules)}
+              onChange={(id) => {
+                setModuleId(id);
+                form.change({ name: "" });
+              }}
+            />
+          )}
           {selected && (
-            <PanelSelect
+            <FormSelect
               label="Sub Module"
+              required
               value={draft.name}
-              placeholder="Choose from Sidebar"
+              placeholder="Choose from sidebar"
               options={options}
+              helperText={options.length ? undefined : `The sidebar has no more sub-sections for ${selected.name}.`}
               onChange={(name) => form.change({ name })}
             />
           )}
-          {selected && !options.length && (
-            <Text fontSize="xs" color="fg.muted">The sidebar has no more sub-sections for {selected.name}.</Text>
-          )}
           {record && <OrderAndStatus order={draft.order} active={draft.active} onChange={form.change} />}
-          <SaveButton
-            label="Sub Module"
-            colorPalette="green"
-            editing={!!record}
-            disabled={!selected || !form.isValid}
-            loading={form.saving}
-            onClick={() => selected && form.submit({ kind: "subModule", moduleId: selected.id }, selected.subModules)}
-          />
-        </>
+        </RecordDialog>
       )}
-    >
-      <RecordTable
-        title={selected ? `Sub Modules in ${selected.name}` : "All Sub Modules"}
-        nameHeader="Sub Module"
-        parentHeaders={["Module"]}
-        colorPalette="green"
-        rows={(selected ? [selected] : modules).flatMap((entry) =>
-          entry.subModules.map((sub) => ({ record: sub, parents: [entry.name] }))
-        )}
-        deleteNote="A sub-module can only be deleted when nothing is inside it."
-        onEdit={
-          allowed.edit
-            ? (sub) => {
-                const parent = modules.find(({ subModules }) => subModules.some(({ id }) => id === sub.id));
-                setModuleId(String(parent?.id ?? ""));
-                form.edit(sub);
-              }
-            : undefined
-        }
-        onDelete={form.deleteRecord}
-      />
-    </Split>
+    </>
   );
 }
 
 export function ContentTab({ modules }: TabProps) {
-  const form = useRecordForm("content");
-  const { allowed, draft, record } = form;
   const addContents = useAddContents();
   const [moduleId, setModuleId] = useState("");
   const [subModuleId, setSubModuleId] = useState("");
   const [picked, setPicked] = useState<string[]>([]);
+
+  const selectParent = (nextModuleId: string, nextSubModuleId: string) => {
+    setModuleId(nextModuleId);
+    setSubModuleId(nextSubModuleId);
+    setPicked([]);
+  };
+
+  const form = useRecordForm("content", () => selectParent("", ""));
+  const { draft, record } = form;
 
   const selected = modules.find(({ id }) => String(id) === moduleId);
   const selectedSub = selected?.subModules.find(({ id }) => String(id) === subModuleId);
@@ -236,14 +266,8 @@ export function ContentTab({ modules }: TabProps) {
     }))
     .filter(({ current }) => !current || !isInSelected(current))
     // Moving a page deletes its old record.
-    .filter(({ current }) => !current || allowed.del);
+    .filter(({ current }) => !current || !!form.deleteRecord);
   const allPicked = items.length > 0 && items.every(({ name }) => picked.includes(name));
-
-  const selectParent = (nextModuleId: string, nextSubModuleId: string) => {
-    setModuleId(nextModuleId);
-    setSubModuleId(nextSubModuleId);
-    setPicked([]);
-  };
 
   const submit = () => {
     if (record) {
@@ -260,36 +284,55 @@ export function ContentTab({ modules }: TabProps) {
             .map(({ name, current }) => ({ name, from: current?.record })),
           firstOrder: nextOrder(parent.contents),
         },
-        { onSuccess: () => setPicked([]) }
+        { onSuccess: form.close }
       );
     }
   };
 
   return (
-    <Split
-      form={(allowed.add || record) && (
-        <>
-          <FormHeader title="Content" editing={!!record} onReset={form.reset} />
+    <>
+      {form.canAdd && <AddNewButton onClick={form.create} />}
+      <RecordTable
+        title="Content List"
+        nameHeader="Content Name"
+        parentHeaders={["Module", "Sub Module"]}
+        rows={contents.map((content) => ({
+          record: content.record,
+          parents: content.parents,
+          warning: appPages.has(nameKey(content.record.name))
+            ? undefined
+            : "No page in this app has this name, so it isn't shown in the sidebar.",
+        }))}
+        deleteNote="The page goes back to its usual sidebar section. Role permissions for it are kept."
+        onEdit={form.edit}
+        onDelete={form.deleteRecord}
+      />
+      {form.open && (
+        <RecordDialog
+          recordLabel="Content"
+          {...form.dialogProps}
+          isSubmitting={form.dialogProps.isSubmitting || addContents.isPending}
+          canSave={record ? form.isValid : picked.length > 0}
+          onSave={submit}
+        >
           {record ? (
             <>
-              <Box>
-                <PanelLabel>Content</PanelLabel>
-                <Text fontSize="sm" fontWeight="semibold">{record.name}</Text>
-              </Box>
+              <FixedValue label="Content">{record.name}</FixedValue>
               <OrderAndStatus order={draft.order} active={draft.active} onChange={form.change} />
             </>
           ) : (
             <>
-              <PanelSelect
+              <FormSelect
                 label="Module"
+                required
                 value={moduleId}
-                placeholder="Select Module"
+                placeholder="Select module"
                 options={toOptions(modules)}
                 onChange={(id) => selectParent(id, "")}
               />
               {selected && (
-                <PanelSelect
-                  label="Sub Module (optional)"
+                <FormSelect
+                  label="Sub Module"
                   value={subModuleId}
                   placeholder="None"
                   options={toOptions(selected.subModules)}
@@ -297,12 +340,12 @@ export function ContentTab({ modules }: TabProps) {
                 />
               )}
               {selected && (
-                <Box>
-                  <PanelLabel>
-                    Select Items{" "}
-                    {picked.length > 0 && <Badge colorPalette="purple" borderRadius="full">{picked.length}</Badge>}
-                  </PanelLabel>
-                  <Stack gap={2} borderWidth="1px" borderRadius="md" p={3} maxH="260px" overflowY="auto">
+                <HStack gap={1.5} align="start">
+                  <Text {...rowLabelStyle}>
+                    Pages{" "}
+                    {picked.length > 0 && <Badge colorPalette="blue" borderRadius="full">{picked.length}</Badge>}
+                  </Text>
+                  <Stack flex={1} minW={0} gap={2} borderWidth="1px" borderRadius="md" p={3} maxH="260px" overflowY="auto">
                     {items.length > 1 && (
                       <Checkbox.Root
                         size="sm"
@@ -341,43 +384,12 @@ export function ContentTab({ modules }: TabProps) {
                       </Text>
                     )}
                   </Stack>
-                </Box>
+                </HStack>
               )}
             </>
           )}
-          <SaveButton
-            label="Content"
-            colorPalette="purple"
-            editing={!!record}
-            disabled={record ? !form.isValid : !picked.length}
-            loading={form.saving || addContents.isPending}
-            onClick={submit}
-          />
-        </>
+        </RecordDialog>
       )}
-    >
-      <RecordTable
-        title={parent ? `Contents in ${parent.name}` : "All Contents"}
-        nameHeader="Content Name"
-        parentHeaders={["Module", "Sub Module"]}
-        colorPalette="purple"
-        rows={contents
-          .filter(
-            (content) =>
-              (!selected || content.module.id === selected.id) &&
-              (!selectedSub || content.subModule?.id === selectedSub.id)
-          )
-          .map((content) => ({
-            record: content.record,
-            parents: content.parents,
-            warning: appPages.has(nameKey(content.record.name))
-              ? undefined
-              : "No page in this app has this name, so it isn't shown in the sidebar.",
-          }))}
-        deleteNote="The page goes back to its usual sidebar section. Role permissions for it are kept."
-        onEdit={allowed.edit ? form.edit : undefined}
-        onDelete={form.deleteRecord}
-      />
-    </Split>
+    </>
   );
 }

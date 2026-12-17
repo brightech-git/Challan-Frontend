@@ -3,7 +3,7 @@
 import { useState } from "react";
 import { z } from "zod";
 import { FieldConfig, FormValues } from "@/components/form";
-import { MasterLayout, StatusBadge, useMasterForm } from "@/components/master";
+import { AddNewButton, MasterDialog, StatusBadge, useMasterDialog } from "@/components/master";
 import { DataTable } from "@/components/table";
 import { ColumnConfig } from "@/components/table/types";
 import { ConfirmDelete } from "@/components/ui/confirm-delete";
@@ -23,7 +23,7 @@ export function AccountDetailsMaster({
 }) {
   const party = kind === "company" ? "Company" : "Vendor";
   const [search, setSearch] = useState("");
-  const form = useMasterForm<AccountDetails>();
+  const form = useMasterDialog<AccountDetails>();
   const { editing } = form;
 
   const allowed = useMenuAccess(kind === "company" ? "COMPANY_ACCOUNTS" : "VENDOR_ACCOUNTS");
@@ -93,14 +93,9 @@ export function AccountDetailsMaster({
     form.edit(account);
   };
 
-  const exit = () => {
+  const openCreate = () => {
     saveAccount.reset();
-    form.reset();
-  };
-
-  const deleteAndExit = async (account: AccountDetails) => {
-    await deleteAccount.mutateAsync(account.sno);
-    if (editing?.sno === account.sno) exit();
+    form.create();
   };
 
   const handleSubmit = (values: FormValues) => {
@@ -117,23 +112,13 @@ export function AccountDetailsMaster({
           active: Boolean(values.active),
         },
       },
-      { onSuccess: form.reset }
+      { onSuccess: form.close }
     );
   };
 
   return (
-    <MasterLayout
-      title={`${party} Account Details`}
-      version={form.version}
-      fields={fields}
-      defaultValues={editing ?? { active: true }}
-      editingName={editing?.partyName}
-      canAdd={allowed.add}
-      onSubmit={handleSubmit}
-      onExit={exit}
-      isSubmitting={saveAccount.isPending}
-      formError={saveAccount.error?.message}
-    >
+    <>
+      {allowed.add && <AddNewButton onClick={openCreate} />}
       <DataTable<AccountDetails>
         title="Account List"
         onRefresh={() => void refetch()}
@@ -154,12 +139,27 @@ export function AccountDetailsMaster({
                 <ConfirmDelete
                   title="Delete this account?"
                   description={`${row.partyName}, ${row.bankName} account ${row.accountNo} will be permanently deleted. To keep the record, set it inactive instead.`}
-                  onConfirm={() => deleteAndExit(row)}
+                  onConfirm={() => deleteAccount.mutateAsync(row.sno)}
                 />
               )
             : undefined
         }
       />
-    </MasterLayout>
+      {form.open && (
+        <MasterDialog
+          key={form.version}
+          recordLabel={`${party} Account`}
+          fields={fields}
+          defaultValues={editing ?? { active: true }}
+          editingName={editing?.partyName}
+          onSubmit={handleSubmit}
+          onClose={form.close}
+          onOpenRecords={() => void refetch()}
+          onNew={allowed.add ? openCreate : undefined}
+          isSubmitting={saveAccount.isPending}
+          formError={saveAccount.error?.message}
+        />
+      )}
+    </>
   );
 }

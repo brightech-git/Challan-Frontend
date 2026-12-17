@@ -1,8 +1,8 @@
 "use client";
 
 import { useMemo, useState } from "react";
-import { Badge, Box, Button, Dialog, Grid, Input, NativeSelect, Portal, Text, useDisclosure } from "@chakra-ui/react";
-import { LuPlus } from "react-icons/lu";
+import { Badge, Box, Dialog, Grid, Input, NativeSelect, Portal, Text, useDisclosure } from "@chakra-ui/react";
+import { AddNewButton } from "@/components/master";
 import { DataTable } from "@/components/table";
 import { ColumnConfig } from "@/components/table/types";
 import { DynamicForm, FieldConfig, FormValues } from "@/components/form";
@@ -206,6 +206,7 @@ export default function ChallanFormatPage() {
 
   return (
     <>
+      {allowed.add && <AddNewButton onClick={openCreate} />}
       <DataTable<ChallanFormat>
         title="Challan Format List"
         onRefresh={() => void refetch()}
@@ -217,13 +218,6 @@ export default function ChallanFormatPage() {
         error={error instanceof Error ? error.message : null}
         onEdit={allowed.edit ? openEdit : undefined}
         onDelete={handleDelete}
-        headerActions={
-          allowed.add && (
-            <Button size="sm" onClick={openCreate}>
-              <LuPlus /> New Format
-            </Button>
-          )
-        }
       />
 
       <Dialog.Root

@@ -4,7 +4,7 @@ import { useMemo, useState } from "react";
 import { Badge, Button, Field, HStack, Input, NativeSelect } from "@chakra-ui/react";
 import { z } from "zod";
 import { FieldConfig, FormValues, type SelectOption } from "@/components/form";
-import { MasterLayout, useMasterForm } from "@/components/master";
+import { AddNewButton, MasterDialog, useMasterDialog } from "@/components/master";
 import { DataTable } from "@/components/table";
 import { ColumnConfig } from "@/components/table/types";
 import { ConfirmDelete } from "@/components/ui/confirm-delete";
@@ -84,7 +84,7 @@ function FilterSelect({
 
 export default function VendorPaymentsPage() {
   const [filters, setFilters] = useState<VendorPaymentFilters>({});
-  const form = useMasterForm<VendorPayment>();
+  const form = useMasterDialog<VendorPayment>();
   const { editing } = form;
 
   const allowed = useMenuAccess("VENDOR_PAYMENTS");
@@ -181,14 +181,9 @@ export default function VendorPaymentsPage() {
     form.edit(payment);
   };
 
-  const exit = () => {
+  const openCreate = () => {
     savePayment.reset();
-    form.reset();
-  };
-
-  const deleteAndExit = async (payment: VendorPayment) => {
-    await deletePayment.mutateAsync(payment.sno);
-    if (editing?.sno === payment.sno) exit();
+    form.create();
   };
 
   const handleSubmit = (values: FormValues) => {
@@ -209,36 +204,13 @@ export default function VendorPaymentsPage() {
           remarks: optional("remarks"),
         },
       },
-      { onSuccess: form.reset }
+      { onSuccess: form.close }
     );
   };
 
   return (
-    <MasterLayout
-      title="Vendor Payment"
-      version={form.version}
-      fields={fields}
-      defaultValues={
-        editing
-          ? {
-              ...editing,
-              companyId: String(editing.companyId),
-              vendorId: String(editing.vendorId),
-              amount: String(editing.amount),
-            }
-          : { paymentDate: new Date().toLocaleDateString("en-CA"), paymentStatus: "Pending" }
-      }
-      editingName={editing ? `payment ${editing.sno}` : undefined}
-      canAdd={allowed.add}
-      onSubmit={handleSubmit}
-      onExit={exit}
-      isSubmitting={savePayment.isPending}
-      formLoading={accountsLoading}
-      formError={
-        savePayment.error?.message ??
-        (accountsError && `Could not load companies and vendors. ${accountsError.message}`)
-      }
-    >
+    <>
+      {allowed.add && <AddNewButton onClick={openCreate} />}
       <HStack gap={3} mb={4} flexWrap="wrap" align="flex-end">
         <FilterSelect label="Vendor" value={filters.vendorId} options={partyOptions(vendors)} onChange={setFilter("vendorId")} />
         <FilterSelect label="Company" value={filters.companyId} options={partyOptions(companies)} onChange={setFilter("companyId")} />
@@ -274,12 +246,41 @@ export default function VendorPaymentsPage() {
                 <ConfirmDelete
                   title="Delete this payment?"
                   description={`Payment ${row.sno} of ₹${formatAmount(row.amount)} to ${vendors.get(row.vendorId) ?? `vendor ${row.vendorId}`} will be permanently deleted. To keep the record, set its status to Cancelled instead.`}
-                  onConfirm={() => deleteAndExit(row)}
+                  onConfirm={() => deletePayment.mutateAsync(row.sno)}
                 />
               )
             : undefined
         }
       />
-    </MasterLayout>
+      {form.open && (
+        <MasterDialog
+          key={form.version}
+          recordLabel="Vendor Payment"
+          columns={2}
+          fields={fields}
+          defaultValues={
+            editing
+              ? {
+                  ...editing,
+                  companyId: String(editing.companyId),
+                  vendorId: String(editing.vendorId),
+                  amount: String(editing.amount),
+                }
+              : { paymentDate: new Date().toLocaleDateString("en-CA"), paymentStatus: "Pending" }
+          }
+          editingName={editing ? `No ${editing.sno}` : undefined}
+          onSubmit={handleSubmit}
+          onClose={form.close}
+          onOpenRecords={() => void refetch()}
+          onNew={allowed.add ? openCreate : undefined}
+          isSubmitting={savePayment.isPending}
+          formLoading={accountsLoading}
+          formError={
+            savePayment.error?.message ??
+            (accountsError && `Could not load companies and vendors. ${accountsError.message}`)
+          }
+        />
+      )}
+    </>
   );
 }

@@ -2,7 +2,7 @@
 
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { rolePermissionService, roleService, userRoleService } from "@/services";
-import { getAdminUserIds, isAdministratorName } from "@/lib/permissions";
+import { getAdminUserIds } from "@/lib/permissions";
 import { getErrorMessage, toast } from "@/lib/toast";
 import type { Role, RoleInput, UserMaster, UserRole } from "@/types";
 import { useUsers } from "./useUsers";
@@ -36,9 +36,7 @@ export function useAdminGuard() {
     const current = { roles: roles.data, userRoles: userRoles.data, users: users.data };
     const countAdmins = (state: typeof current) => {
       const adminIds = getAdminUserIds(state.roles, state.userRoles);
-      return state.users.filter(
-        (user) => user.active && (isAdministratorName(user.name) || adminIds.includes(user.userId))
-      ).length;
+      return state.users.filter((user) => user.active && adminIds.includes(user.userId)).length;
     };
 
     return countAdmins(current) > 0 && countAdmins({ ...current, ...change }) === 0

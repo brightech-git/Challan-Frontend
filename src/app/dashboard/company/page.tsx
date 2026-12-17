@@ -1,11 +1,11 @@
 "use client";
 
 import { useMemo, useState } from "react";
-import { Badge, Button, Dialog, Portal, Text, useDisclosure } from "@chakra-ui/react";
-import { LuPlus } from "react-icons/lu";
+import { Badge } from "@chakra-ui/react";
 import { DataTable } from "@/components/table";
 import { ColumnConfig } from "@/components/table/types";
-import { DynamicForm, FieldConfig, FormValues } from "@/components/form";
+import { FieldConfig, FormValues } from "@/components/form";
+import { AddNewButton, MasterDialog, StatusBadge, useMasterDialog } from "@/components/master";
 import {
   useCompanies,
   useCreateCompany,
@@ -18,7 +18,7 @@ import { Company, CompanyInput } from "@/types";
 
 /**
  * Reference implementation of the CRUD pattern: DataTable for the list +
- * DynamicForm in a Dialog for create/edit, both driven by the
+ * MasterDialog for create/edit, both driven by the
  * useCompanies/useCreateCompany/useUpdateCompany/useDeleteCompany hooks.
  * Copy this file's shape for Metal Master, Challan Format, TranWt, and
  * Users pages — only the field/column config and hooks change.
@@ -57,11 +57,11 @@ const companyFields: FieldConfig[] = [
 
 export default function CompanyPage() {
   const [search, setSearch] = useState("");
-  const [editing, setEditing] = useState<Company | null>(null);
-  const dialog = useDisclosure();
+  const form = useMasterDialog<Company>();
+  const { editing } = form;
   const allowed = useMenuAccess("COMPANY_MASTER");
 
-  const { data, isLoading, error } = useCompanies({ search: search || undefined });
+  const { data, isLoading, error, refetch, isFetching } = useCompanies({ search: search || undefined });
   const { data: states, isLoading: isStatesLoading, error: statesError } = useStateMasters();
   // The company API stores the numeric state code in its STATEID column.
   const editingStateCode = editing?.stateId != null
@@ -115,9 +115,7 @@ export default function CompanyPage() {
         key: "active",
         header: "Active",
         render: (row) => (
-          <Badge colorPalette={row.active ? "green" : "gray"}>
-            {row.active ? "Active" : "Inactive"}
-          </Badge>
+          <StatusBadge active={row.active} />
         ),
       },
     ],
@@ -131,14 +129,12 @@ export default function CompanyPage() {
 
   const openCreate = () => {
     clearErrors();
-    setEditing(null);
-    dialog.setOpen(true);
+    form.create();
   };
 
   const openEdit = (row: Company) => {
     clearErrors();
-    setEditing(row);
-    dialog.setOpen(true);
+    form.edit(row);
   };
 
   const handleSubmit = async (values: FormValues) => {
@@ -167,7 +163,7 @@ export default function CompanyPage() {
     } else {
       await createCompany.mutateAsync(input);
     }
-    dialog.setOpen(false);
+    form.close();
   };
 
   const handleDelete = async (row: Company) => {
@@ -177,7 +173,11 @@ export default function CompanyPage() {
 
   return (
     <>
+      {allowed.add && <AddNewButton onClick={openCreate} />}
       <DataTable<Company>
+        title="Company List"
+        onRefresh={() => void refetch()}
+        isRefreshing={isFetching}
         columns={columns}
         data={data}
         rowKey={(row) => row.companyId}
@@ -188,52 +188,29 @@ export default function CompanyPage() {
         searchPlaceholder="Search companies..."
         onEdit={allowed.edit ? openEdit : undefined}
         onDelete={handleDelete}
-        headerActions={
-          allowed.add && (
-            <Button size="sm" onClick={openCreate}>
-              <LuPlus /> New Company
-            </Button>
-          )
-        }
       />
-
-      <Dialog.Root
-        open={dialog.open}
-        onOpenChange={(details) => dialog.setOpen(details.open)}
-        size="xl"
-      >
-        <Portal>
-          <Dialog.Backdrop />
-          <Dialog.Positioner>
-            <Dialog.Content>
-              <Dialog.Header>
-                <Dialog.Title>{editing ? "Edit Company" : "New Company"}</Dialog.Title>
-              </Dialog.Header>
-              <Dialog.Body pb={6}>
-                {statesError && (
-                  <Text color="fg.error" mb={4} role="alert">
-                    Could not load states. {statesError instanceof Error ? statesError.message : "Please try again."}
-                  </Text>
-                )}
-                <DynamicForm
-                  fields={fields}
-                  columns={3}
-                  defaultValues={editing ? { ...editing, stateCode: editingStateCode } : { active: true, companyType: "FROM" }}
-                  onSubmit={handleSubmit}
-                  onCancel={() => dialog.setOpen(false)}
-                  isSubmitting={createCompany.isPending || updateCompany.isPending}
-                  formError={
-                    (createCompany.error as Error | undefined)?.message ??
-                    (updateCompany.error as Error | undefined)?.message ??
-                    null
-                  }
-                  submitLabel={editing ? "Save changes" : "Create company"}
-                />
-              </Dialog.Body>
-            </Dialog.Content>
-          </Dialog.Positioner>
-        </Portal>
-      </Dialog.Root>
+      {form.open && (
+        <MasterDialog
+          key={form.version}
+          recordLabel="Company"
+          columns={2}
+          fields={fields}
+          defaultValues={editing ? { ...editing, stateCode: editingStateCode } : { active: true, companyType: "FROM" }}
+          editingName={editing?.companyName}
+          onSubmit={handleSubmit}
+          onClose={form.close}
+          onOpenRecords={() => void refetch()}
+          onNew={allowed.add ? openCreate : undefined}
+          isSubmitting={createCompany.isPending || updateCompany.isPending}
+          // The state picker needs its options before a saved state can show.
+          formLoading={isStatesLoading}
+          formError={
+            createCompany.error?.message ??
+            updateCompany.error?.message ??
+            (statesError && `Could not load states. ${statesError.message}`)
+          }
+        />
+      )}
     </>
   );
 }

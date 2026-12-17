@@ -2,7 +2,7 @@
 
 import { useState } from "react";
 import { FieldConfig, FormValues } from "@/components/form";
-import { MasterLayout, useMasterForm } from "@/components/master";
+import { AddNewButton, MasterDialog, useMasterDialog } from "@/components/master";
 import { DataTable } from "@/components/table";
 import { ColumnConfig } from "@/components/table/types";
 import { ConfirmDelete } from "@/components/ui/confirm-delete";
@@ -19,16 +19,16 @@ const STORAGE_ERROR = "Could not save labels to browser storage.";
 export default function CopyLabelsPage() {
   const { labels, saveLabels } = useCopyLabels();
   const allowed = useMenuAccess("COPY_LABELS");
-  const form = useMasterForm<CopyLabel>();
+  const form = useMasterDialog<CopyLabel>();
   const { editing } = form;
   const [search, setSearch] = useState("");
   const [error, setError] = useState<string | null>(null);
 
   const term = search.trim().toLowerCase();
 
-  const exit = () => {
+  const openCreate = () => {
     setError(null);
-    form.reset();
+    form.create();
   };
 
   const handleSubmit = (values: FormValues) => {
@@ -47,7 +47,7 @@ export default function CopyLabelsPage() {
       return setError(STORAGE_ERROR);
     }
     toast.success(editing ? "Copy label updated" : "Copy label added", name);
-    exit();
+    form.close();
   };
 
   const handleDelete = async (row: CopyLabel) => {
@@ -57,22 +57,11 @@ export default function CopyLabelsPage() {
       toast.error("Couldn't delete", STORAGE_ERROR);
       throw cause;
     }
-    if (editing?.id === row.id) exit();
   };
 
   return (
-    <MasterLayout
-      title="Copy Label"
-      version={form.version}
-      fields={fields}
-      defaultValues={editing}
-      editingName={editing?.name}
-      canAdd={allowed.add}
-      onSubmit={handleSubmit}
-      onExit={exit}
-      isSubmitting={false}
-      formError={error}
-    >
+    <>
+      {allowed.add && <AddNewButton onClick={openCreate} />}
       <DataTable<CopyLabel>
         title="Copy Label List"
         columns={columns}
@@ -102,6 +91,20 @@ export default function CopyLabelsPage() {
             : undefined
         }
       />
-    </MasterLayout>
+      {form.open && (
+        <MasterDialog
+          key={form.version}
+          recordLabel="Copy Label"
+          fields={fields}
+          defaultValues={editing}
+          editingName={editing?.name}
+          onSubmit={handleSubmit}
+          onClose={form.close}
+          onNew={allowed.add ? openCreate : undefined}
+          isSubmitting={false}
+          formError={error}
+        />
+      )}
+    </>
   );
 }
