@@ -57,6 +57,7 @@ export function MasterDialogFrame({
   ];
 
   const handleKeyDown = (event: KeyboardEvent) => {
+    if (event.defaultPrevented) return;
     if (event.ctrlKey || event.altKey || event.metaKey || event.shiftKey) return;
     const shortcut = shortcuts.find(({ key }) => key === event.key);
     if (!shortcut) return;

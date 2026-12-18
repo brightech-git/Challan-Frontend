@@ -1,10 +1,12 @@
 "use client";
 
 import { useRef, useState, type FormEvent } from "react";
-import { useFieldArray, useForm } from "react-hook-form";
+import { Controller, useFieldArray, useForm } from "react-hook-form";
 import { zodResolver } from "@hookform/resolvers/zod";
 import { z } from "zod";
-import { Box, Button, Field, Grid, HStack, Input, NativeSelect, Stack, Text } from "@chakra-ui/react";
+import { Box, Button, Field, Grid, HStack, Input, Select, Stack, Text, createListCollection } from "@chakra-ui/react";
+import { AccountDetailsMaster } from "@/components/accounts/AccountDetailsMaster";
+import { useMenuAccess } from "@/hooks";
 import { LuPlus, LuTrash2 } from "react-icons/lu";
 import { MasterDialogFrame } from "@/components/master";
 import type { SelectOption } from "@/components/form";
@@ -28,13 +30,16 @@ export function BulkPaymentDialog({ companies, vendors, loading, loadError, onCl
   canPrint: boolean;
 }) {
   const save = useCreateBulkVendorPayments();
+  const companyAccess = useMenuAccess("COMPANY_ACCOUNTS"), vendorAccess = useMenuAccess("VENDOR_ACCOUNTS");
+  const [createKind, setCreateKind] = useState<"company" | "vendor" | null>(null);
+  const [openParty, setOpenParty] = useState<string | null>(null);
   const locked = useRef(false);
   const adding = useRef(false);
   const amountRef = useRef<HTMLInputElement>(null);
   const [amount, setAmount] = useState("");
   const [amountError, setAmountError] = useState("");
   const [batchLocked, setBatchLocked] = useState(false);
-  const { register, control, trigger, handleSubmit, formState: { errors } } = useForm<Draft, unknown, VendorPaymentBulkInput>({
+  const { register, control, trigger, setValue, handleSubmit, formState: { errors } } = useForm<Draft, unknown, VendorPaymentBulkInput>({
     resolver: zodResolver(bulkPaymentEntrySchema),
     defaultValues: { companyId: "", vendorId: "", chequeNo: "", payments: [] },
   });
@@ -100,10 +105,29 @@ export function BulkPaymentDialog({ companies, vendors, loading, loadError, onCl
           {([['companyId', 'Company', companies], ['vendorId', 'Vendor', vendors]] as const).map(([name, label, options]) => (
             <Field.Root key={name} required invalid={!!errors[name]}>
               <Field.Label fontSize="xs">{label}<Field.RequiredIndicator /></Field.Label>
-              <NativeSelect.Root size="sm" disabled={loading || !!loadError}><NativeSelect.Field {...register(name)}>
-                <option value="">Select {label.toLowerCase()}</option>
-                {options.map((option) => <option key={option.value} value={option.value}>{option.label}</option>)}
-              </NativeSelect.Field><NativeSelect.Indicator /></NativeSelect.Root>
+              <Controller control={control} name={name} render={({ field }) => <Select.Root size="sm"
+                collection={createListCollection({ items: options })} value={field.value ? [field.value] : []}
+                open={openParty === name} onOpenChange={({ open }) => setOpenParty(open ? name : null)}
+                disabled={batchLocked || loading || !!loadError} positioning={{ strategy: "fixed", sameWidth: true }}
+                onValueChange={({ value }) => {
+                  field.onChange(value[0] ?? "");
+                  requestAnimationFrame(() => {
+                    const form = amountRef.current?.closest("form");
+                    form?.querySelector<HTMLElement>(name === "companyId" ? '[aria-label="Select vendor"]' : '[name="chequeNo"]')?.focus();
+                  });
+                }}>
+                <Select.HiddenSelect name={field.name} />
+                <Select.Control><Select.Trigger aria-label={`Select ${label.toLowerCase()}`} ref={field.ref} onBlur={field.onBlur}><Select.ValueText placeholder={`Select ${label.toLowerCase()}`} /></Select.Trigger><Select.IndicatorGroup><Select.Indicator /></Select.IndicatorGroup></Select.Control>
+                <Select.Positioner zIndex="popover"><Select.Content maxH="260px" overflowY="auto" p={1}>
+                  {options.map((item) => <Select.Item key={item.value} item={item} fontSize="xs" py={1.5}><Select.ItemText>{item.label}</Select.ItemText><Select.ItemIndicator /></Select.Item>)}
+                  {(name === "companyId" ? companyAccess.add : vendorAccess.add) && <Button type="button" size="xs" variant="ghost" width="full" justifyContent="start"
+                    onPointerDown={(event) => {
+                      event.preventDefault(); event.stopPropagation();
+                      setOpenParty(null); setCreateKind(name === "companyId" ? "company" : "vendor");
+                    }}
+                    onClick={() => { setOpenParty(null); setCreateKind(name === "companyId" ? "company" : "vendor"); }}><LuPlus />Create {label}</Button>}
+                </Select.Content></Select.Positioner>
+              </Select.Root>} />
               <Field.ErrorText>{errors[name]?.message}</Field.ErrorText>
               {!loading && !options.length && <Field.HelperText>Add an active {label.toLowerCase()} account first.</Field.HelperText>}
             </Field.Root>
@@ -156,6 +180,8 @@ export function BulkPaymentDialog({ companies, vendors, loading, loadError, onCl
         {errors.payments?.root?.message && <Text role="alert" color="fg.error">{errors.payments.root.message}</Text>}
         {save.error && <Text role="alert" color="fg.error">{save.error.message}</Text>}
       </fieldset></Stack>
+      {createKind && <AccountDetailsMaster kind={createKind} quickCreate onClose={() => setCreateKind(null)}
+        onCreated={(account) => { setValue(createKind === "company" ? "companyId" : "vendorId", account.partyId, { shouldValidate: true }); setCreateKind(null); }} />}
     </form>}
   </MasterDialogFrame>;
 }

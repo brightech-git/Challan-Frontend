@@ -256,11 +256,13 @@ export default function TranWtPage() {
       {
         key: "fromCompanyId",
         header: "From",
+        exportValue: (row) => row.fromCompanyName ?? row.fromCompanyDetails?.companyName ?? row.fromCompanyId,
         render: (row) => row.fromCompanyName ?? row.fromCompanyDetails?.companyName ?? row.fromCompanyId,
       },
       {
         key: "toCompanyId",
         header: "To",
+        exportValue: (row) => row.toCompanyName ?? row.toCompanyDetails?.companyName ?? row.toCompanyId,
         render: (row) => row.toCompanyName ?? row.toCompanyDetails?.companyName ?? row.toCompanyId,
       },
       {

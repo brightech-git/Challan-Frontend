@@ -20,10 +20,16 @@ export function AccountDetailsMaster({
   kind,
   nameSuggestions,
   idSuggestions,
+  quickCreate,
+  onCreated,
+  onClose,
 }: {
   kind: AccountKind;
   nameSuggestions?: string[];
   idSuggestions?: string[];
+  quickCreate?: boolean;
+  onCreated?: (account: AccountDetails) => void;
+  onClose?: () => void;
 }) {
   const party = kind === "company" ? "Company" : "Vendor";
   const [search, setSearch] = useState("");
@@ -132,12 +138,13 @@ export function AccountDetailsMaster({
           active: Boolean(values.active),
         },
       },
-      { onSuccess: form.close }
+      { onSuccess: (account) => { form.close(); onCreated?.(account); } }
     );
   };
 
   return (
     <>
+      {!quickCreate && <>
       {allowed.add && <AddNewButton onClick={openCreate} />}
       <DataTable<AccountDetails>
         title="Account List"
@@ -165,7 +172,8 @@ export function AccountDetailsMaster({
             : undefined
         }
       />
-      {form.open && (
+      </>}
+      {(form.open || quickCreate) && (
         <MasterDialog
           key={form.version}
           recordLabel={`${party} Account`}
@@ -176,9 +184,9 @@ export function AccountDetailsMaster({
           defaultValues={editing ?? { active: true }}
           editingName={editing?.partyName}
           onSubmit={handleSubmit}
-          onClose={form.close}
+          onClose={onClose ?? form.close}
           onOpenRecords={() => void refetch()}
-          onNew={allowed.add ? openCreate : undefined}
+          onNew={!quickCreate && allowed.add ? openCreate : undefined}
           isSubmitting={saveAccount.isPending}
           formError={saveAccount.error?.message}
         />

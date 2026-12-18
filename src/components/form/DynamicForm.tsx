@@ -140,6 +140,7 @@ export function DynamicForm({
   const submissionPending = useRef(false);
   const submit = async (event: FormEvent<HTMLFormElement>) => {
     event.preventDefault();
+    event.stopPropagation();
     if (isSubmitting || submissionPending.current) return;
     submissionPending.current = true;
     try {
