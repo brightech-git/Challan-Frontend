@@ -1,5 +1,7 @@
 import { apiClient, unwrap } from "@/lib/api/client";
 import { ACCOUNT_DETAILS, VENDOR_PAYMENT } from "@/lib/api/endpoints";
+import { normalizePartyId } from "@/lib/accountValidation";
+import { ACCOUNT_ADDRESS_FIELDS } from "@/lib/accountAddressFields";
 import type {
   AccountDetails,
   AccountDetailsInput,
@@ -7,19 +9,20 @@ import type {
   VendorPayment,
   VendorPaymentFilters,
   VendorPaymentInput,
+  VendorPaymentBulkInput,
 } from "@/types";
 
 type AccountRow = Omit<AccountDetails, "partyId" | "partyName"> & {
-  companyId?: number;
+  companyId?: string;
   companyName?: string;
-  vendorId?: number;
+  vendorId?: string;
   vendorName?: string;
 };
 
 function fromRow(kind: AccountKind, row: AccountRow): AccountDetails {
   return {
     sno: row.sno,
-    partyId: row[`${kind}Id`] as number,
+    partyId: row[`${kind}Id`] ?? "",
     partyName: row[`${kind}Name`] ?? "",
     accountNo: row.accountNo,
     branchName: row.branchName,
@@ -27,29 +30,16 @@ function fromRow(kind: AccountKind, row: AccountRow): AccountDetails {
     ifscNo: row.ifscNo,
     paymentMode: row.paymentMode,
     active: row.active,
+    ...(kind === "company" ? Object.fromEntries(ACCOUNT_ADDRESS_FIELDS.map(([key]) => [key, row[key] ?? null])) : {}),
   };
 }
 
-function toRow(kind: AccountKind, partyId: number, { partyName, ...rest }: AccountDetailsInput) {
-  return { ...rest, [`${kind}Id`]: partyId, [`${kind}Name`]: partyName };
-}
-
-const nameKey = (name: string) => name.trim().replace(/\s+/g, " ").toLowerCase();
-
-/**
- * The backend requires a company/vendor id but doesn't generate one. A known
- * name keeps its id; a new name gets the next free one. Ids still used by
- * payments count as taken, so an old payment never shows a new party's name.
- */
-async function assignPartyId(kind: AccountKind, partyName: string) {
-  const [accounts, payments] = await Promise.all([
-    accountDetailsService.getAll(kind),
-    vendorPaymentService.getAll({}),
-  ]);
-  const known = accounts.find((row) => nameKey(row.partyName) === nameKey(partyName));
-  if (known) return known.partyId;
-  const taken = [...accounts.map((row) => row.partyId), ...payments.map((row) => row[`${kind}Id`])];
-  return taken.reduce((highest, id) => Math.max(highest, id), 0) + 1;
+function toRow(kind: AccountKind, { partyId, partyName, ...rest }: AccountDetailsInput) {
+  for (const [key] of ACCOUNT_ADDRESS_FIELDS) {
+    if (kind === "vendor") delete rest[key];
+    else rest[key] = rest[key]?.trim() || null;
+  }
+  return { ...rest, [`${kind}Id`]: normalizePartyId(partyId), [`${kind}Name`]: partyName };
 }
 
 export const accountDetailsService = {
@@ -60,11 +50,12 @@ export const accountDetailsService = {
     return rows.map((row) => fromRow(kind, row));
   },
   async create(kind: AccountKind, input: AccountDetailsInput) {
-    const partyId = await assignPartyId(kind, input.partyName);
-    return apiClient.post(ACCOUNT_DETAILS.ROOT(kind), toRow(kind, partyId, input));
+    const row = await unwrap<AccountRow>(apiClient.post(ACCOUNT_DETAILS.ROOT(kind), toRow(kind, input)));
+    return fromRow(kind, row);
   },
-  update(kind: AccountKind, { sno, partyId }: AccountDetails, input: AccountDetailsInput) {
-    return apiClient.put(ACCOUNT_DETAILS.BY_ID(kind, sno), toRow(kind, partyId, input));
+  async update(kind: AccountKind, { sno }: AccountDetails, input: AccountDetailsInput) {
+    const row = await unwrap<AccountRow>(apiClient.put(ACCOUNT_DETAILS.BY_ID(kind, sno), toRow(kind, input)));
+    return fromRow(kind, row);
   },
   remove(kind: AccountKind, sno: number) {
     return apiClient.delete(ACCOUNT_DETAILS.BY_ID(kind, sno));
@@ -72,15 +63,32 @@ export const accountDetailsService = {
 };
 
 export const vendorPaymentService = {
+  cancel(sno: number, cancelRemarks: string) {
+    return unwrap<VendorPayment>(apiClient.post(VENDOR_PAYMENT.CANCEL(sno), { cancelRemarks: cancelRemarks.trim() }));
+  },
+  cancelGroup(uniqueKey: string, cancelRemarks: string) {
+    return unwrap<VendorPayment[]>(apiClient.post(VENDOR_PAYMENT.CANCEL_GROUP(uniqueKey), null, {
+      params: { cancelRemarks: cancelRemarks.trim() },
+    }));
+  },
+  createBulk(input: VendorPaymentBulkInput) {
+    return unwrap<VendorPayment[]>(apiClient.post(VENDOR_PAYMENT.BULK, {
+      ...input, companyId: normalizePartyId(input.companyId), vendorId: normalizePartyId(input.vendorId),
+    }));
+  },
   getAll(filters: VendorPaymentFilters) {
     const params = Object.fromEntries(Object.entries(filters).filter(([, value]) => value));
     return unwrap<VendorPayment[]>(apiClient.get(VENDOR_PAYMENT.ROOT, { params }));
   },
   create(input: VendorPaymentInput) {
-    return apiClient.post(VENDOR_PAYMENT.ROOT, input);
+    return unwrap<VendorPayment>(apiClient.post(VENDOR_PAYMENT.ROOT, {
+      ...input, companyId: normalizePartyId(input.companyId), vendorId: normalizePartyId(input.vendorId),
+    }));
   },
   update(sno: number, input: VendorPaymentInput) {
-    return apiClient.put(VENDOR_PAYMENT.BY_ID(sno), input);
+    return unwrap<VendorPayment>(apiClient.put(VENDOR_PAYMENT.BY_ID(sno), {
+      ...input, companyId: normalizePartyId(input.companyId), vendorId: normalizePartyId(input.vendorId),
+    }));
   },
   remove(sno: number) {
     return apiClient.delete(VENDOR_PAYMENT.BY_ID(sno));

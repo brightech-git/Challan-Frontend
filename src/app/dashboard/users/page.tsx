@@ -24,12 +24,12 @@ import { UserCreateInput, UserMaster, UserUpdateInput } from "@/types";
  */
 
 const createFields: FieldConfig[] = [
-  { name: "name", label: "Name", type: "text", required: true, colSpan: 2 },
+  { name: "name", label: "Name", type: "text", required: true, colSpan: 2, uppercase: true },
   { name: "password", label: "Password", type: "password", required: true, colSpan: 2 },
 ];
 
 const editFields: FieldConfig[] = [
-  { name: "name", label: "Name", type: "text", required: true, colSpan: 2 },
+  { name: "name", label: "Name", type: "text", required: true, colSpan: 2, uppercase: true },
   {
     name: "currentPassword",
     label: "Current Password",
@@ -104,7 +104,7 @@ export default function UsersPage() {
 
   const handleSubmit = async (values: FormValues) => {
     if (editing) {
-      const change = { name: String(values.name ?? ""), active: Boolean(values.active) };
+      const change = { name: String(values.name ?? "").trim().toUpperCase(), active: Boolean(values.active) };
       const problem = checkAdmins({
         users: allUsers?.map((user) => (user.userId === editing.userId ? { ...user, ...change } : user)),
       });
@@ -118,7 +118,7 @@ export default function UsersPage() {
       await updateUser.mutateAsync({ id: editing.userId, input });
     } else {
       const input: UserCreateInput = {
-        name: String(values.name ?? ""),
+        name: String(values.name ?? "").trim().toUpperCase(),
         password: String(values.password ?? ""),
         active: true,
       };

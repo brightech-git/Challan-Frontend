@@ -1,15 +1,13 @@
 "use client";
 
-import { Box, Center, Flex, Heading, HStack, Image, Stack, Text } from "@chakra-ui/react";
+import { useRef, useState } from "react";
+import { useQuery } from "@tanstack/react-query";
+import { Box, Button, Center, Field, Flex, Heading, HStack, Image, Input, Portal, Select, Stack, Text, createListCollection } from "@chakra-ui/react";
 import { LuBuilding2, LuChartNoAxesColumn, LuPrinter } from "react-icons/lu";
-import { DynamicForm, FieldConfig, FormValues } from "@/components/form";
+import { userService } from "@/services/userService";
 import { ColorModeButton } from "@/components/ui/color-mode";
 import { useAuth } from "@/hooks";
 
-const loginFields: FieldConfig[] = [
-  { name: "name", label: "Username", type: "text", required: true, colSpan: 1 },
-  { name: "password", label: "Password", type: "password", required: true, colSpan: 1 },
-];
 
 const features = [
   { icon: LuBuilding2, title: "Companies and metals", description: "Keep your master details in one place." },
@@ -30,12 +28,19 @@ function Brand() {
 
 export default function LoginPage() {
   const { login, isLoggingIn, loginError } = useAuth();
+  const [name, setName] = useState("");
+  const [password, setPassword] = useState("");
+  const passwordRef = useRef<HTMLInputElement>(null);
+  const submitting = useRef(false);
+  const users = useQuery({ queryKey: ["loginActiveUsers"], queryFn: () => userService.getActive() });
+  const activeUsers = (users.data ?? []).filter((user) => user.active);
+  const collection = createListCollection({ items: [...new Set(activeUsers.map((user) => user.name))].map((name) => ({ label: name, value: name })) });
 
-  const handleSubmit = async (values: FormValues) => {
-    await login({
-      name: String(values.name ?? ""),
-      password: String(values.password ?? ""),
-    });
+  const handleSubmit = async () => {
+    if (submitting.current || isLoggingIn || !password || !activeUsers.some((user) => user.name === name)) return;
+    submitting.current = true;
+    try { await login({ name, password }); } catch { /* Login error is displayed below. */ }
+    finally { submitting.current = false; }
   };
 
   return (
@@ -97,18 +102,30 @@ export default function LoginPage() {
                 Welcome back
               </Heading>
               <Text color="fg.muted" fontSize="sm" mb={7}>
-                Enter your username and password to continue.
+                Select your username and enter your password to continue.
               </Text>
 
-              <DynamicForm
-                fields={loginFields}
-                columns={1}
-                onSubmit={handleSubmit}
-                isSubmitting={isLoggingIn}
-                formError={loginError}
-                submitLabel="Sign in"
-                submitFullWidth
-              />
+              <form onSubmit={(event) => { event.preventDefault(); void handleSubmit(); }}>
+                <Stack gap={4}>
+                  <Select.Root collection={collection} value={name ? [name] : []} disabled={users.isLoading || !!users.error || isLoggingIn}
+                    onValueChange={({ value }) => { setName(value[0] ?? ""); }}
+                    onOpenChange={({ open }) => { if (!open && name) setTimeout(() => passwordRef.current?.focus(), 0); }}>
+                    <Select.Label>Username</Select.Label>
+                    <Select.HiddenSelect name="username" />
+                    <Select.Control><Select.Trigger><Select.ValueText placeholder={users.isLoading ? "Loading users…" : "Select username"} /></Select.Trigger><Select.IndicatorGroup><Select.Indicator /></Select.IndicatorGroup></Select.Control>
+                    <Portal><Select.Positioner><Select.Content maxH="260px" overflowY="auto" p={1}>
+                      {collection.items.map((item) => <Select.Item key={item.value} item={item} py={1.5} px={2} fontSize="sm" borderRadius="sm" _highlighted={{ bg: "brand.subtle", color: "brand.fg" }}><Select.ItemText>{item.label}</Select.ItemText><Select.ItemIndicator /></Select.Item>)}
+                    </Select.Content></Select.Positioner></Portal>
+                  </Select.Root>
+                  {users.error && <Text role="alert" color="fg.error" fontSize="sm">Could not load active users. <Button size="xs" variant="plain" onClick={() => void users.refetch()}>Retry</Button></Text>}
+                  {!users.isLoading && !users.error && !activeUsers.length && <Text role="status" fontSize="sm">No active users available.</Text>}
+                  <Field.Root required><Field.Label>Password<Field.RequiredIndicator /></Field.Label>
+                    <Input ref={passwordRef} type="password" name="password" autoComplete="current-password" value={password} onChange={(event) => setPassword(event.target.value)} disabled={isLoggingIn} required />
+                  </Field.Root>
+                  {loginError && <Text role="alert" color="fg.error" fontSize="sm">{loginError}</Text>}
+                  <Button type="submit" loading={isLoggingIn} disabled={!name || !password || users.isLoading || !!users.error || !activeUsers.some((user) => user.name === name)}>Sign in</Button>
+                </Stack>
+              </form>
             </Box>
           </Box>
         </Stack>

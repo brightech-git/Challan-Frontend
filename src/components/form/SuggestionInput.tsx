@@ -4,7 +4,7 @@ import { useMemo, useState, type Ref } from "react";
 import { Combobox, Text, createListCollection } from "@chakra-ui/react";
 
 /** A styled, searchable suggestion list that still accepts a new name. */
-export function SuggestionInput({ suggestions, value, onChange, onBlur, inputRef, name, label, placeholder, disabled, size }: {
+export function SuggestionInput({ suggestions, value, onChange, onBlur, inputRef, name, label, placeholder, disabled, size, maxLength }: {
   suggestions: string[];
   value: string;
   onChange: (value: string) => void;
@@ -15,6 +15,7 @@ export function SuggestionInput({ suggestions, value, onChange, onBlur, inputRef
   placeholder?: string;
   disabled?: boolean;
   size?: "sm" | "md";
+  maxLength?: number;
 }) {
   const [query, setQuery] = useState<string | null>(null);
   const [open, setOpen] = useState(false);
@@ -36,7 +37,7 @@ export function SuggestionInput({ suggestions, value, onChange, onBlur, inputRef
       onKeyDown={(event) => { if (open && event.key === "Enter") event.stopPropagation(); }}>
       <Combobox.Control>
         <Combobox.Input ref={inputRef} name={name} aria-label={label} placeholder={placeholder}
-          onBlur={onBlur} autoComplete="off" pe={8} />
+          onBlur={onBlur} autoComplete="off" pe={8} maxLength={maxLength} />
         <Combobox.IndicatorGroup><Combobox.Trigger aria-label={`Show ${label.toLowerCase()} suggestions`} /></Combobox.IndicatorGroup>
       </Combobox.Control>
       <Combobox.Positioner zIndex="popover">

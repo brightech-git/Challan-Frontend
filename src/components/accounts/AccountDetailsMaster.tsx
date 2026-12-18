@@ -9,6 +9,8 @@ import { ColumnConfig } from "@/components/table/types";
 import { ConfirmDelete } from "@/components/ui/confirm-delete";
 import { useAccountDetails, useDeleteAccountDetails, useMenuAccess, useSaveAccountDetails } from "@/hooks";
 import { PAYMENT_MODES, type AccountDetails, type AccountKind } from "@/types";
+import { partyIdSchema } from "@/lib/accountValidation";
+import { ACCOUNT_ADDRESS_FIELDS } from "@/lib/accountAddressFields";
 
 const requiredText = (label: string, max: number) =>
   z.string().trim().min(1, `${label} is required`).max(max, `Use at most ${max} characters`);
@@ -17,9 +19,11 @@ const requiredText = (label: string, max: number) =>
 export function AccountDetailsMaster({
   kind,
   nameSuggestions,
+  idSuggestions,
 }: {
   kind: AccountKind;
   nameSuggestions?: string[];
+  idSuggestions?: string[];
 }) {
   const party = kind === "company" ? "Company" : "Vendor";
   const [search, setSearch] = useState("");
@@ -33,14 +37,19 @@ export function AccountDetailsMaster({
 
   const fields: FieldConfig[] = [
     {
+      name: "partyId", label: `${party} ID`, type: "text", required: true,
+      suggestions: idSuggestions,
+      maxLength: 3,
+      placeholder: "e.g. BTS or 001",
+      helperText: "Required code, up to 3 characters. Numeric codes are padded to 3 digits.",
+      schema: partyIdSchema(`${party} ID`),
+    },
+    {
       name: "partyName",
       label: `${party} Name`,
       type: "text",
       required: true,
       suggestions: nameSuggestions,
-      helperText: editing
-        ? `${party} ID: ${editing.partyId}`
-        : `${party} ID is automatic. The same name keeps the same ID.`,
       schema: requiredText(`${party} Name`, 150),
     },
     { name: "bankName", label: "Bank Name", type: "text", required: true, schema: requiredText("Bank Name", 100) },
@@ -68,6 +77,14 @@ export function AccountDetailsMaster({
         value: mode,
       })),
     },
+    ...(kind === "company" ? ACCOUNT_ADDRESS_FIELDS.map(([name, label, max]): FieldConfig => ({
+      name, label, type: "text", schema: z.string().trim().max(max, `Use at most ${max} characters`),
+      maxLength: max,
+      ...(name.endsWith("Pincode") ? {
+        digitsOnly: true,
+        schema: z.string().trim().max(10, "Use at most 10 digits").regex(/^\d*$/, "Pincode must contain only digits"),
+      } : {}),
+    })) : []),
     { name: "active", label: "Active", type: "checkbox" },
   ];
 
@@ -79,6 +96,7 @@ export function AccountDetailsMaster({
     { key: "accountNo", header: "Account No" },
     { key: "ifscNo", header: "IFSC Code" },
     { key: "paymentMode", header: "Payment Mode" },
+    ...(kind === "company" ? ACCOUNT_ADDRESS_FIELDS.map(([key, header]) => ({ key, header })) : []),
     {
       key: "active",
       header: "Active",
@@ -103,12 +121,14 @@ export function AccountDetailsMaster({
       {
         editing: editing ?? undefined,
         input: {
+          partyId: String(values.partyId),
+          ...(kind === "company" ? Object.fromEntries(ACCOUNT_ADDRESS_FIELDS.map(([key]) => [key, String(values[key] ?? "").trim() || null])) : {}),
           partyName: String(values.partyName),
           bankName: String(values.bankName),
           branchName: String(values.branchName),
           accountNo: String(values.accountNo),
           ifscNo: String(values.ifscNo),
-          paymentMode: String(values.paymentMode),
+          paymentMode: kind === "company" ? (editing?.paymentMode || "NEFT") : String(values.paymentMode),
           active: Boolean(values.active),
         },
       },
@@ -149,7 +169,10 @@ export function AccountDetailsMaster({
         <MasterDialog
           key={form.version}
           recordLabel={`${party} Account`}
-          fields={fields}
+          columns={kind === "company" ? 2 : 1}
+          maxWidth={kind === "company" ? "920px" : undefined}
+          labelWidth={kind === "company" ? "145px" : undefined}
+          fields={kind === "company" ? fields.filter((field) => field.name !== "paymentMode") : fields}
           defaultValues={editing ?? { active: true }}
           editingName={editing?.partyName}
           onSubmit={handleSubmit}

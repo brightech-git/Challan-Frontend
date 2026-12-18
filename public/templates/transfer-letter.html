@@ -1,0 +1,81 @@
+<!doctype html>
+<html lang="en"><head><meta charset="utf-8"><title>NEFT / RTGS Transfer Letter</title>
+<style>
+*{box-sizing:border-box}
+html,body,body *{font-family:Arial,Helvetica,sans-serif}
+body{margin:0;background:#eee;color:#000;font-weight:700}
+.toolbar{padding:12px;text-align:center}.toolbar input,.toolbar button{padding:7px;margin:3px}
+.page{width:186mm;max-width:186mm;margin:12mm auto;background:white;padding:0;font-size:10pt;line-height:1.45}
+.date{text-align:right}.address{margin:4mm 0 4mm 12mm;white-space:pre-line}
+.subject{text-align:left;margin:6mm 0 6mm 12mm;font-size:10pt;text-decoration:underline}
+.intro{margin:0 0 6mm;font-size:9.5pt;line-height:1.6;text-indent:12mm;overflow-wrap:anywhere}
+table{width:186mm;max-width:186mm;border-collapse:collapse;table-layout:fixed;font-size:9pt;line-height:1.4}
+th,td{border:1px solid #000;padding:2.5mm 1mm;vertical-align:middle;white-space:normal;overflow-wrap:anywhere;word-break:normal}
+th{text-align:center}
+.cell-content{display:block;min-width:0;max-width:100%;overflow-wrap:anywhere;white-space:normal}
+td.num{text-align:right;font-size:9pt}#total{font-size:10pt;font-weight:900}
+#rows td:nth-child(3),#rows td:nth-child(6){font-size:8pt}
+.closing{break-inside:avoid;page-break-inside:avoid}.thanks{text-align:center;margin-top:6mm;font-size:10pt}.signature{text-align:right;margin-top:3mm;min-height:30mm;font-size:10pt}
+.error{color:#b91c1c;text-align:center}
+@page{size:A4 portrait;margin:14mm 12mm}
+@media print{html,body{width:186mm;margin:0;padding:0;background:white}.no-print{display:none!important}.page{width:186mm;margin:0;padding:0;min-height:0}thead{display:table-header-group}tr{break-inside:avoid;page-break-inside:avoid}.subject{break-after:avoid}}
+</style></head><body>
+<div class="toolbar no-print"><input id="key" placeholder="Unique key"><button onclick="loadPayments()">Load</button><button onclick="window.print()">Print / Save PDF</button></div>
+<div id="error" class="error no-print" role="alert"></div>
+<main class="page" id="transfer-letter-printable">
+<div class="date">Date : <span id="date">—</span></div>
+<div>From</div><div class="address" id="from">—</div>
+<div>To</div><div class="address">The Branch Manager,<br><span id="bank">—</span></div>
+<p>Respected Sir,</p>
+<div class="subject">Sub : Amount Transfer to NEFT / RTGS - reg.</div>
+<p class="intro">Herewith we attached the details and filled Cheque No. <span id="cheque">—</span>, Dt. <span id="chequeDate">—</span> Transfer the Amt. NEFT / RTGS from our Current a/c. <span id="company">—</span> - Current A/c. No. <span id="account">—</span>.</p>
+<table>
+<colgroup><col style="width:6%"><col style="width:20%"><col style="width:13%"><col style="width:13%"><col style="width:16%"><col style="width:12%"><col style="width:20%"></colgroup>
+<thead><tr><th>S.No.</th><th>Name of the Party</th><th>A/c. No.</th><th>Bank Name</th><th>Branch Name</th><th>IFSC No.</th><th>Amt.</th></tr></thead>
+<tbody id="rows"></tbody><tbody><tr><td colspan="6" class="amount-words">Rupees <span id="words">—</span></td><td class="num" id="total">—</td></tr></tbody></table>
+<div class="closing"><div class="thanks">Thanking You,</div><div class="signature">Your's Faithfully,</div></div>
+</main>
+<script>
+function loadDataFromUrl(){const raw=new URLSearchParams(location.search).get('data');return raw?JSON.parse(raw):{};}
+const data = loadDataFromUrl();
+const params=new URLSearchParams(location.search);document.getElementById('key').value=params.get('uniqueKey')||'SFL270002';
+const set=(id,value)=>{document.getElementById(id).textContent=value==null||value===''?'—':String(value);};
+const dateText=value=>value?String(value).slice(0,10).split('-').reverse().join('.'):'—';
+const address=(row,prefix)=>[row[prefix+'Area'],row[prefix+'Pincode']].filter(Boolean).join(' - ');
+const ones=['','One','Two','Three','Four','Five','Six','Seven','Eight','Nine','Ten','Eleven','Twelve','Thirteen','Fourteen','Fifteen','Sixteen','Seventeen','Eighteen','Nineteen'];
+const tens=['','','Twenty','Thirty','Forty','Fifty','Sixty','Seventy','Eighty','Ninety'];
+function words(n){if(n===0n)return 'Zero';if(n<20n)return ones[Number(n)];if(n<100n)return tens[Number(n/10n)]+(n%10n?' '+words(n%10n):'');for(const [size,label] of [[10000000n,'Crore'],[100000n,'Lakh'],[1000n,'Thousand'],[100n,'Hundred']])if(n>=size)return words(n/size)+' '+label+(n%size?' '+words(n%size):'');}
+function cents(value){const parts=String(value).split('.');return BigInt(parts[0])*100n+BigInt(((parts[1]||'')+'00').slice(0,2));}
+function money(value){return (value/100n).toLocaleString('en-IN')+'.'+String(value%100n).padStart(2,'0');}
+function fitAmounts(){
+ const canvas=document.createElement('canvas'),context=canvas.getContext('2d');if(!context)return;
+ document.querySelectorAll('td.num').forEach(cell=>{
+   cell.style.fontSize='';
+   const style=getComputedStyle(cell),base=parseFloat(style.fontSize);
+   const available=cell.clientWidth-parseFloat(style.paddingLeft)-parseFloat(style.paddingRight)-2;
+   if(available<=0)return;
+   context.font=style.fontWeight+' '+base+'px Arial';
+   const measured=context.measureText(cell.textContent).width;
+   if(measured>available)cell.style.fontSize=(base*available/measured)+'px';
+ });
+}
+window.addEventListener('beforeprint',fitAmounts);
+function render(payments){
+ if(!payments.length)throw Error('No payments found for this unique key.');
+ const first=payments[0];
+ if(payments.some(row=>row.companyId!==first.companyId||row.uniqueKey!==first.uniqueKey||row.chequeNo!==first.chequeNo||row.paymentDate!==first.paymentDate||row.companyAccountNo!==first.companyAccountNo))throw Error('Payments must share a company, unique key, cheque, date and debit account.');
+ if(payments.some(row=>row.paymentStatus==='Cancelled'))throw Error('This group contains cancelled payments. A transfer letter cannot include cancelled payments.');
+ set('date',dateText(first.paymentDate));set('chequeDate',dateText(first.paymentDate));set('cheque',first.chequeNo);
+ set('from',[first.companyName,'A/c. No : '+(first.companyAccountNo||'—'),address(first,'company')].filter(Boolean).join('\n'));
+ set('bank',[first.companyBankName,address(first,'companyBank')].filter(Boolean).join('\n'));
+ set('company',first.companyName);set('account',first.companyAccountNo);
+ const body=document.getElementById('rows');body.replaceChildren();let total=0n;
+ payments.forEach((row,index)=>{const amount=cents(row.amount);total+=amount;const tr=document.createElement('tr');[index+1,row.vendorName,row.vendorAccountNo,row.vendorBankName,row.vendorBranchName,row.vendorIfscNo,money(amount)].forEach((value,col)=>{const td=document.createElement('td');td.textContent=value==null?'—':String(value);if(col===6)td.className='num';tr.appendChild(td);});body.appendChild(tr);});
+ set('total',money(total));set('words',words(total/100n)+(total%100n?' and '+words(total%100n)+' Paise':'')+' only.');
+ document.getElementById('transfer-letter-printable').hidden=false;
+ fitAmounts();
+ document.fonts.ready.then(fitAmounts);
+}
+async function loadPayments(){document.getElementById('error').textContent='';document.getElementById('transfer-letter-printable').hidden=true;try{const key=document.getElementById('key').value.trim();if(!key)throw Error('Enter a unique key.');const base=params.get('apiBase')||'http://localhost:8125/api/v1';const response=await fetch(base+'/vendorpaymentdetails?uniqueKey='+encodeURIComponent(key));const result=await response.json();if(!response.ok||!result.success)throw Error(result.message||'Could not load payments.');render(result.data||[]);document.getElementById('transfer-letter-printable').hidden=false;}catch(error){set('error',error.message);}}
+if(Array.isArray(data.payments)){try{render(data.payments);}catch(error){document.getElementById('transfer-letter-printable').hidden=true;set('error',error.message);}}else{loadPayments();}
+</script></body></html>

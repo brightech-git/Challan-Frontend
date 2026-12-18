@@ -1,6 +1,6 @@
 "use client";
 
-import { ReactNode, useMemo, useRef, useState } from "react";
+import { Fragment, ReactNode, useMemo, useRef, useState } from "react";
 import {
   Box,
   Button,
@@ -24,6 +24,10 @@ const MIN_COLUMN_WIDTH = 40;
 const ACTIONS_EDGE = "-1px 0 0 var(--chakra-colors-border), -6px 0 8px -6px rgba(17, 24, 38, 0.18)";
 
 export interface DataTableProps<T> {
+  rowBackground?: (row: T) => string | undefined;
+  groupBy?: (row: T) => string;
+  groupActions?: (rows: T[]) => ReactNode;
+  groupTotals?: (rows: T[]) => Record<string, ReactNode>;
   columns: ColumnConfig<T>[];
   data: T[] | undefined;
   rowKey: (row: T) => string | number;
@@ -61,6 +65,10 @@ const PAGE_SIZES = [10, 25, 50, 100];
  * renders through this component so table behavior stays consistent app-wide.
  */
 export function DataTable<T>({
+  rowBackground,
+  groupBy,
+  groupActions,
+  groupTotals,
   columns,
   data,
   rowKey,
@@ -118,8 +126,17 @@ export function DataTable<T>({
   const pageCount = Math.max(1, Math.ceil(allRows.length / pageSize));
   // A search or a delete can leave fewer pages than the one being shown.
   const page = Math.min(requestedPage, pageCount);
-  const firstRow = title ? (page - 1) * pageSize : 0;
-  const rows = title ? allRows.slice(firstRow, firstRow + pageSize) : allRows;
+  const firstRow = title && !groupBy ? (page - 1) * pageSize : 0;
+  const rows = title && !groupBy ? allRows.slice(firstRow, firstRow + pageSize) : allRows;
+  const grouped = useMemo(() => {
+    const result = new Map<string, T[]>();
+    if (groupBy) for (const row of allRows) {
+      const key = groupBy(row);
+      const entries = result.get(key) ?? [];
+      entries.push(row); result.set(key, entries);
+    }
+    return result;
+  }, [allRows, groupBy]);
   const columnCount = columns.length + (hasActions ? 1 : 0) + (title ? 1 : 0);
   const search = (value: string) => {
     setRequestedPage(1);
@@ -258,9 +275,18 @@ export function DataTable<T>({
             {!isLoading &&
               !error &&
               rows.map((row, index) => (
+                <Fragment key={rowKey(row)}>
+                {groupBy && (index === 0 || groupBy(rows[index - 1]) !== groupBy(row)) && (
+                  <Table.Row bg="brand.subtle"><Table.Cell colSpan={columnCount} fontWeight="bold" color="brand.fg">
+                    <HStack gap={3} width="fit-content" position="sticky" insetStart={3}>
+                      <Text>{groupBy(row)}</Text>{groupActions?.(grouped.get(groupBy(row)) ?? [])}
+                    </HStack>
+                  </Table.Cell></Table.Row>
+                )}
                 <Table.Row
                   key={rowKey(row)}
-                  _hover={{ bg: "brandTint" }}
+                  bg={rowBackground?.(row)}
+                  _hover={{ bg: rowBackground?.(row) ?? "brandTint" }}
                 >
                   {title && <Table.Cell color="fg.muted">{firstRow + index + 1}</Table.Cell>}
                   {columns.map((col) => (
@@ -276,7 +302,7 @@ export function DataTable<T>({
                     </Table.Cell>
                   ))}
                   {hasActions && (
-                    <Table.Cell position="sticky" insetEnd={0} bg="bg.panel" boxShadow={ACTIONS_EDGE} textAlign="right">
+                    <Table.Cell position="sticky" insetEnd={0} bg={rowBackground?.(row) ?? "bg.panel"} boxShadow={ACTIONS_EDGE} textAlign="right">
                       <HStack justify="flex-end" gap={1}>
                         {extraActions?.(row)}
                         {onEdit && (
@@ -304,12 +330,23 @@ export function DataTable<T>({
                     </Table.Cell>
                   )}
                 </Table.Row>
+                {groupBy && (index === rows.length - 1 || groupBy(rows[index + 1]) !== groupBy(row)) && (
+                  <Table.Row bg="bg.muted" fontWeight="bold" color="brand.fg">
+                    {title && <Table.Cell />}
+                    {columns.map((column, columnIndex) => <Table.Cell key={column.key} textAlign={column.align} whiteSpace="nowrap" py={1}>
+                      {columnIndex === 0 ? "Total"
+                        : groupTotals?.(grouped.get(groupBy(row)) ?? [])[column.key] ?? ""}
+                    </Table.Cell>)}
+                    {hasActions && <Table.Cell />}
+                  </Table.Row>
+                )}
+                </Fragment>
               ))}
           </Table.Body>
         </Table.Root>
       </Box>
 
-      {title && allRows.length > 0 && (
+      {title && !groupBy && allRows.length > 0 && (
         <HStack justify="space-between" gap={3} px={3} py={2} borderTopWidth="1px" flexWrap="wrap" fontSize="xs">
           <HStack gap={2} color="fg.muted">
             <Text>Rows per page</Text>

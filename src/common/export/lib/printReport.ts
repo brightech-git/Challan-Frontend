@@ -1,7 +1,7 @@
 import { EXPORT_FONT_FAMILY } from "./exportFonts";
 
 /** Print an isolated report without opening a visible report tab/window. */
-export async function printReport(html: string): Promise<void> {
+export async function printReport(html: string, validate?: (document: Document) => void): Promise<void> {
   const frame = document.createElement("iframe");
   frame.title = "Print report";
   frame.setAttribute("aria-hidden", "true");
@@ -16,6 +16,7 @@ export async function printReport(html: string): Promise<void> {
     await loaded;
     const target = frame.contentWindow;
     if (!target) throw new Error("Printing is unavailable in this browser.");
+    validate?.(target.document);
     await Promise.all(Array.from(target.document.images).map((image) => image.decode()));
     await Promise.all([target.document.fonts.load(`10px "${EXPORT_FONT_FAMILY}"`), target.document.fonts.load(`700 10px "${EXPORT_FONT_FAMILY}"`)]);
     await target.document.fonts.ready;

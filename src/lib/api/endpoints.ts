@@ -120,6 +120,9 @@ export const ACCOUNT_DETAILS = {
 
 export const VENDOR_PAYMENT = {
   ROOT: "/vendorpaymentdetails",
+  BULK: "/vendorpaymentdetails/bulk",
+  CANCEL: (sno: number) => `/vendorpaymentdetails/${sno}/cancel`,
+  CANCEL_GROUP: (uniqueKey: string) => `/vendorpaymentdetails/cancel/${encodeURIComponent(uniqueKey)}`,
   BY_ID: (sno: number) => `/vendorpaymentdetails/${sno}`,
 } as const;
 

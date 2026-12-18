@@ -27,6 +27,9 @@ export interface FieldConfig {
   helperText?: string;
   required?: boolean;
   disabled?: boolean;
+  maxLength?: number;
+  digitsOnly?: boolean;
+  uppercase?: boolean;
   options?: SelectOption[]; // required when type === "select"
   /** Values offered while typing in a text field; others are still accepted. */
   suggestions?: string[];

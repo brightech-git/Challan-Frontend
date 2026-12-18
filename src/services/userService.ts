@@ -4,7 +4,7 @@ import { LoginInput, LoginResponse, UserCreateInput, UserMaster, UserUpdateInput
 
 export const userService = {
   create(input: UserCreateInput) {
-    return unwrap<UserMaster>(apiClient.post(USERS.CREATE, input));
+    return unwrap<UserMaster>(apiClient.post(USERS.CREATE, { ...input, name: input.name.trim().toUpperCase() }));
   },
 
   getAll(search?: string) {
@@ -29,7 +29,9 @@ export const userService = {
   },
 
   update(id: number, input: UserUpdateInput) {
-    return unwrap<UserMaster>(apiClient.put(USERS.UPDATE(id), input));
+    return unwrap<UserMaster>(apiClient.put(USERS.UPDATE(id), {
+      ...input, ...(input.name !== undefined ? { name: input.name.trim().toUpperCase() } : {}),
+    }));
   },
 
   remove(id: number) {

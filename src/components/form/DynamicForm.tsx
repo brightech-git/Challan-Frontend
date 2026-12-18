@@ -48,6 +48,7 @@ export interface DynamicFormProps {
   /** Lets a submit button outside the form use it, with `hideActions`. */
   id?: string;
   hideActions?: boolean;
+  labelWidth?: string;
 }
 
 /**
@@ -104,6 +105,7 @@ export function DynamicForm({
   layout = "vertical",
   id,
   hideActions = false,
+  labelWidth = "120px",
 }: DynamicFormProps) {
   const [schema] = useState(() => buildSchema(fields));
   const horizontal = layout === "horizontal";
@@ -209,7 +211,7 @@ export function DynamicForm({
                   flexDirection={horizontal ? "row" : undefined}
                 >
                   {(horizontal || field.type !== "checkbox") && (
-                    <Field.Label {...(horizontal && { w: "120px", flexShrink: 0, pt: 1.5, fontSize: "13px" })}>
+                    <Field.Label {...(horizontal && { w: labelWidth, flexShrink: 0, pt: 1.5, fontSize: "13px" })}>
                       {field.label}
                       {field.required && <Field.RequiredIndicator />}
                     </Field.Label>
@@ -380,7 +382,7 @@ function renderControl(
         return <Controller control={control} name={field.name} render={({ field: input }) => (
           <SuggestionInput suggestions={field.suggestions!} value={String(input.value ?? "")}
             onChange={input.onChange} onBlur={input.onBlur} inputRef={input.ref} name={input.name}
-            label={field.label} placeholder={field.placeholder} disabled={field.disabled} size={size} />
+            label={field.label} placeholder={field.placeholder} disabled={field.disabled} size={size} maxLength={field.maxLength} />
         )} />;
       }
       return (
@@ -388,6 +390,14 @@ function renderControl(
           <Input
             size={size}
             type="text"
+            maxLength={field.maxLength}
+            inputMode={field.digitsOnly ? "numeric" : undefined}
+            onInput={field.digitsOnly || field.uppercase ? (event) => {
+              const input = event.currentTarget;
+              const start = input.selectionStart, end = input.selectionEnd;
+              input.value = field.digitsOnly ? input.value.replace(/\D/g, "") : input.value.toUpperCase();
+              if (field.uppercase && start != null && end != null) input.setSelectionRange(start, end);
+            } : undefined}
             placeholder={field.placeholder}
             autoComplete="off"
             {...register(field.name)}

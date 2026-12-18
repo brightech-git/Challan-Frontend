@@ -14,6 +14,7 @@ export interface MasterDialogFrameProps {
   editingName?: string;
   /** Use 2 for long forms. Default 1. */
   columns?: 1 | 2;
+  maxWidth?: string;
   onClose: () => void;
   /** F2: called after closing, to reload the list. */
   onOpenRecords?: () => void;
@@ -30,6 +31,7 @@ export function MasterDialogFrame({
   recordLabel,
   editingName,
   columns = 1,
+  maxWidth,
   onClose,
   onOpenRecords,
   onNew,
@@ -75,7 +77,7 @@ export function MasterDialogFrame({
       <Portal>
         <Dialog.Backdrop />
         <Dialog.Positioner>
-          <Dialog.Content maxW={columns === 1 ? "480px" : "760px"} overflow="hidden" onKeyDown={handleKeyDown}>
+          <Dialog.Content maxW={maxWidth ?? (columns === 1 ? "480px" : "760px")} overflow="hidden" onKeyDown={handleKeyDown}>
             <Dialog.Header bg="sidebar.activeBg" px={4} py={2.5} pe={12} alignItems="center" justifyContent="space-between">
               <HStack gap={2} minW={0}>
                 {Icon && <Icon size={16} aria-hidden="true" />}
@@ -121,6 +123,7 @@ export interface MasterDialogProps
     Pick<DynamicFormProps, "fields" | "defaultValues" | "onSubmit" | "formError"> {
   /** Set while the form's own options are loading. */
   formLoading?: boolean;
+  labelWidth?: string;
 }
 
 /**
@@ -133,6 +136,7 @@ export function MasterDialog({
   onSubmit,
   formError,
   formLoading,
+  labelWidth,
   ...frame
 }: MasterDialogProps) {
   return (
@@ -146,6 +150,7 @@ export function MasterDialog({
             layout="horizontal"
             columns={frame.columns ?? 1}
             hideActions
+            labelWidth={labelWidth}
             fields={fields}
             defaultValues={defaultValues}
             onSubmit={onSubmit}

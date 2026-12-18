@@ -1,7 +1,9 @@
 "use client";
 
-import { useMemo, useState } from "react";
-import { Badge, Box, Dialog, Grid, Input, NativeSelect, Portal, Text, useDisclosure } from "@chakra-ui/react";
+import { useMemo, useRef, useState } from "react";
+import { useQuery } from "@tanstack/react-query";
+import { vendorPaymentService } from "@/services/accountService";
+import { Badge, Box, Button, Dialog, Grid, Input, NativeSelect, Portal, Text, useDisclosure } from "@chakra-ui/react";
 import { AddNewButton } from "@/components/master";
 import { DataTable } from "@/components/table";
 import { ColumnConfig } from "@/components/table/types";
@@ -33,6 +35,7 @@ import { jobWorkData } from "@/lib/jobWorkData";
  */
 
 const FORMAT_INFO = {
+  TRANSFERFORM: { label: "Bank Transfer Letter", variable: "data", rootId: "transfer-letter-printable" },
   DELIVERYFORM: { label: "Delivery Challan", variable: "tranWt", rootId: "receipt-printable" },
   AUTHFORM: { label: "Authorization Letter", variable: "data", rootId: "auth-letter-printable" },
   COMPANYFORM: { label: "Company Form", variable: "tranWt", rootId: "company-form-printable" },
@@ -64,6 +67,7 @@ function formatFields(editing: boolean): FieldConfig[] {
 }
 
 export default function ChallanFormatPage() {
+  const previewFrame = useRef<HTMLIFrameElement>(null);
   const [editing, setEditing] = useState<ChallanFormat | null>(null);
   const [previewContent, setPreviewContent] = useState("");
   const [previewFormatId, setPreviewFormatId] = useState("");
@@ -82,12 +86,18 @@ export default function ChallanFormatPage() {
     previewTransactionId ? Number(previewTransactionId) : null
   );
   const normalizedId = normalizeFormatId(previewFormatId);
+  const [paymentKey, setPaymentKey] = useState("SFL270002");
+  const transfer = useQuery({ queryKey: ["vendorPayments", "letter", paymentKey.trim()],
+    queryFn: () => vendorPaymentService.getAll({ uniqueKey: paymentKey.trim() }),
+    enabled: normalizedId === "TRANSFERFORM" && !!paymentKey.trim(),
+  });
   const formatInfo = FORMAT_INFO[normalizedId as keyof typeof FORMAT_INFO];
   const isAuthorization = formatInfo ? formatInfo.variable === "data" : !/\b(?:const|let|var)\s+tranWt\s*=/.test(previewContent);
   const previewPartyName = partyPreview?.id === previewTransactionId ? partyPreview.value : transaction?.partyName ?? "";
   const hasPrintableRoot = !formatInfo || new RegExp(`\\bid\\s*=\\s*["']${formatInfo.rootId}["']`).test(previewContent);
 
   const previewHtml = useMemo(() => {
+    if (normalizedId === "TRANSFERFORM") return injectTemplateData(previewContent, { payments: transfer.data ?? [] }, { varName: "data" });
     if (!transaction || !previewTransactionId) return previewContent;
     const from = {
       ...transaction.fromCompanyDetails,
@@ -137,7 +147,7 @@ export default function ChallanFormatPage() {
       if (value == null) return placeholder;
       return String(value).replace(/[&<>"']/g, (character) => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" })[character]!);
     });
-  }, [previewContent, transaction, previewTransactionId, headerRight, isAuthorization, normalizedId, previewPartyName, states]);
+  }, [previewContent, transaction, previewTransactionId, headerRight, isAuthorization, normalizedId, previewPartyName, states, transfer.data]);
 
   const { data, isLoading, error, refetch, isFetching } = useChallanFormats();
   const createFormat = useCreateChallanFormat();
@@ -235,6 +245,13 @@ export default function ChallanFormatPage() {
               </Dialog.Header>
               <Dialog.Body pb={6}>
                 <Box mb={5}>
+                  {normalizedId === "TRANSFERFORM" && <Box mb={3}>
+                    <Text asChild fontWeight="medium"><label htmlFor="transfer-key">Payment unique key</label></Text>
+                    <Input id="transfer-key" value={paymentKey} onChange={(event) => setPaymentKey(event.target.value)} placeholder="e.g. SFL270002" />
+                    <Text fontSize="sm">Paste the HTML from /templates/transfer-letter.html with Format ID TRANSFERFORM.</Text>
+                    {transfer.isFetching && <Text role="status">Loading payments…</Text>}
+                    {transfer.error && <Text role="alert" color="fg.error">{transfer.error.message}</Text>}
+                  </Box>}
                   <Text asChild fontWeight="medium" mb={2}><label htmlFor="format-preview-transaction">Preview data</label></Text>
                   <NativeSelect.Root>
                     <NativeSelect.Field id="format-preview-transaction" value={previewTransactionId}
@@ -312,6 +329,11 @@ export default function ChallanFormatPage() {
                 </Box>
                 <Box minW={0}>
                   <Text fontWeight="semibold" mb={2}>Live preview</Text>
+                  {allowed.print && <Button size="sm" variant="outline" mb={3}
+                    disabled={!previewContent.trim() || (normalizedId === "TRANSFERFORM" && (transfer.isFetching || !transfer.data?.length))}
+                    onClick={() => previewFrame.current?.contentWindow?.postMessage("challan-print-preview", "*")}>
+                    Print / Save as PDF
+                  </Button>}
                   <Text color="fg.muted" fontSize="sm" mb={3}>
                     Updates as you edit using the selected transaction. Saving keeps your original HTML template.
                   </Text>
@@ -319,8 +341,9 @@ export default function ChallanFormatPage() {
                     {previewContent.trim() ? (
                       <iframe
                         title="Challan format live preview"
-                        sandbox="allow-scripts"
-                        srcDoc={previewHtml}
+                        ref={previewFrame}
+                        sandbox="allow-scripts allow-modals"
+                        srcDoc={previewHtml + `<script>window.addEventListener('message',async function(event){if(event.source!==window.parent||event.data!=='challan-print-preview')return;await document.fonts.ready;await Promise.all(Array.from(document.images).map(function(img){return img.decode().catch(function(){});}));window.focus();window.print();});</script>`}
                         style={{ display: "block", width: "100%", minWidth: "820px", height: "1160px", border: 0, background: "white" }}
                       />
                     ) : (

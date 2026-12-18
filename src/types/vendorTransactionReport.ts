@@ -19,6 +19,12 @@ export interface VendorTransactionRow {
   paymentStatus: string | null;
   invoiceNo: string | null;
   remarks: string | null;
+  uniqueKey: string | null;
+  cancelDate: string | null;
+  cancelOper: number | null;
+  cancelTime: string | null;
+  cancelRemarks: string | null;
+  billStatus: string | null;
   vendorAccountSno: number | null;
   vendorName: string | null;
   vendorAccountNo: string | null;
