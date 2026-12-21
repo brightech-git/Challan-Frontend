@@ -11,3 +11,4 @@ export * from "./useRoles";
 export * from "./useAccounts";
 export * from "./useAccess";
 export * from "./useMenu";
+export * from "./useCostCentres";

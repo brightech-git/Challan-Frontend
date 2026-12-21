@@ -93,6 +93,24 @@ export function buildMenuSections(
     }
   }
 
+  // Company Details belongs in Administration even for menus saved before the move.
+  const companyDetails = sections.flatMap(({ groups }) => groups.flatMap(({ items }) => items))
+    .find(({ menuId }) => menuId === "COMPANY_DETAILS");
+  const administration = sections.find(({ key }) => key === nameKey(navCategories.administration.label));
+  if (companyDetails && administration) {
+    for (const section of sections) {
+      for (const group of section.groups) {
+        group.items = group.items.filter(({ menuId }) => menuId !== "COMPANY_DETAILS");
+      }
+    }
+    let group = administration.groups.find(({ label }) => label === null);
+    if (!group) {
+      group = { label: null, items: [] };
+      administration.groups.unshift(group);
+    }
+    group.items.unshift(companyDetails);
+  }
+
   return filterSections(sections, () => true);
 }
 

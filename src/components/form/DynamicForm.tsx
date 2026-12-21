@@ -21,6 +21,8 @@ import { buildSchema } from "./buildSchema";
 import { statusSelectStyle } from "./statusSelectStyle";
 import { localDateString } from "@/lib/date";
 import { SuggestionInput } from "./SuggestionInput";
+import { usePathname } from "next/navigation";
+import { masterFieldRules } from "./masterFieldRules";
 
 export interface DynamicFormProps {
   /** Declarative field list — drives both the UI and validation. */
@@ -92,7 +94,7 @@ function sanitizeDefaultValues(
  * layout, validation, and error/loading behavior.
  */
 export function DynamicForm({
-  fields,
+  fields: configuredFields,
   defaultValues,
   onSubmit,
   onCancel,
@@ -107,6 +109,8 @@ export function DynamicForm({
   hideActions = false,
   labelWidth = "120px",
 }: DynamicFormProps) {
+  const pathname = usePathname();
+  const fields = masterFieldRules(configuredFields, pathname);
   const [schema] = useState(() => buildSchema(fields));
   const horizontal = layout === "horizontal";
 

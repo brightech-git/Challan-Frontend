@@ -9,6 +9,11 @@ export type AccessAction = (typeof ACCESS_ACTIONS)[number];
  * permissions already saved for it.
  */
 export type MenuId =
+  | "CUSTOMER_INFO"
+  | "PETTY_CASH_EXPENSES"
+  | "COMPANY_DETAILS"
+  | "COST_CENTER"
+  | "EXPENSE_TYPES"
   | "USER_MASTER"
   | "ROLE_MASTER"
   | "ROLE_PERMISSIONS"

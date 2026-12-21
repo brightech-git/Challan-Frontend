@@ -1,7 +1,7 @@
 import { AuthUser } from "@/types";
 
 /**
- * Thin localStorage wrapper for the logged-in user, exposed as a
+ * Thin sessionStorage wrapper for the logged-in user, exposed as a
  * useSyncExternalStore-compatible store.
  *
  * The backend has no token/session concept (see UserIdInterceptor.java) —
@@ -18,7 +18,7 @@ const listeners = new Set<() => void>();
 
 function readUser(): AuthUser | null {
   try {
-    const raw = window.localStorage.getItem(STORAGE_KEY);
+    const raw = window.sessionStorage.getItem(STORAGE_KEY);
     if (!raw) return null;
     const user = JSON.parse(raw) as AuthUser;
     // Sessions saved before logins returned access rights must sign in again.
@@ -34,7 +34,7 @@ let cachedRaw: string | null = null;
 let cachedUser: AuthUser | null = null;
 
 function getSnapshot(): AuthUser | null {
-  const raw = window.localStorage.getItem(STORAGE_KEY);
+  const raw = window.sessionStorage.getItem(STORAGE_KEY);
   if (raw !== cachedRaw) {
     cachedRaw = raw;
     cachedUser = raw ? readUser() : null;
@@ -71,7 +71,8 @@ export function getStoredUser(): AuthUser | null {
 
 export function setStoredUser(user: AuthUser): void {
   if (typeof window === "undefined") return;
-  window.localStorage.setItem(STORAGE_KEY, JSON.stringify(user));
+  window.localStorage.removeItem(STORAGE_KEY);
+  window.sessionStorage.setItem(STORAGE_KEY, JSON.stringify(user));
   cachedRaw = null; // force getSnapshot to re-read on next call
   notify();
 }
@@ -79,6 +80,7 @@ export function setStoredUser(user: AuthUser): void {
 export function clearStoredUser(): void {
   if (typeof window === "undefined") return;
   window.localStorage.removeItem(STORAGE_KEY);
+  window.sessionStorage.removeItem(STORAGE_KEY);
   cachedRaw = null;
   notify();
 }

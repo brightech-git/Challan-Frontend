@@ -14,10 +14,10 @@ import { toast } from "@/lib/toast";
  * active user the browser is acting as, and replay their userId header
  * on every request via the axios interceptor in lib/api/client.ts.
  *
- * `user` is read via useSyncExternalStore against the localStorage-backed
+ * `user` is read via useSyncExternalStore against the sessionStorage-backed
  * store in lib/auth-storage.ts. That's the correct primitive for reading
  * mutable state that lives outside React: the server snapshot is always
- * "logged out" (no localStorage on the server), so hydration never
+ * "logged out" (no sessionStorage on the server), so hydration never
  * mismatches, and every consumer of useAuth() re-renders automatically
  * when login()/logout() change the stored user — no prop drilling, no
  * manual "mounted" flags.
@@ -47,6 +47,8 @@ export function useAuth() {
           active: loggedInUser.active,
           roleName: loggedInUser.roleName ?? null,
           adminAccess: loggedInUser.adminAccess,
+          userCostId: loggedInUser.userCostId ?? null,
+          centLogin: loggedInUser.centLogin ?? null,
           paths: (loggedInUser.paths ?? []).map((row) => ({
             roleId: row.roleId,
             menuId: row.menuId,
@@ -55,7 +57,7 @@ export function useAuth() {
         };
         setStoredUser(authUser);
         toast.success("Welcome back", authUser.name);
-        router.push("/dashboard");
+        router.push("/select-cost-center");
         return authUser;
       } catch (err) {
         const message = err instanceof Error ? err.message : "Login failed";

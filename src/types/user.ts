@@ -4,13 +4,13 @@ import type { RolePermission, YesNo } from "./role";
 export interface UserMaster {
   userId: number;
   name: string;
-  // Never present in responses (backend nulls it out before returning), but
-  // required when creating a user.
   password?: string | null;
   createdAt?: string | null;
   createdBy?: number | null;
   updatedAt?: string | null;
   active: boolean;
+  userCostId?: string | null;
+  centLogin?: string | null;
 }
 
 // Payload for POST /users (create). Backend takes the raw entity.
@@ -18,6 +18,8 @@ export interface UserCreateInput {
   name: string;
   password: string;
   active: boolean;
+  userCostId?: string | null;
+  centLogin?: string | null;
 }
 
 // Mirrors com.Brightech.Challan.UserMaster.DTO.UserUpdateDTO
@@ -26,6 +28,8 @@ export interface UserUpdateInput {
   currentPassword?: string;
   newPassword?: string;
   active?: boolean;
+  userCostId?: string | null;
+  centLogin?: string | null;
 }
 
 export interface LoginInput {
@@ -35,6 +39,8 @@ export interface LoginInput {
 
 // Mirrors com.Brightech.Challan.UserMaster.DTO.LoginResponse
 export interface LoginResponse {
+  userCostId?: string | null;
+  centLogin?: string | null;
   userId: number;
   name: string;
   active: boolean;
@@ -45,4 +51,4 @@ export interface LoginResponse {
 }
 
 // The user object we persist client-side after a successful login.
-export type AuthUser = LoginResponse;
+export type AuthUser = LoginResponse & { selectedCostId?: string; selectedCostName?: string };

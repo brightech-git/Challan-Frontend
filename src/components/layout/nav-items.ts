@@ -57,6 +57,7 @@ export const navCategories: Record<string, NavCategory> = {
     label: "Administration",
     icon: LuUserCog,
     items: [
+      { label: "Company Details", href: "/dashboard/company-details", menuId: "COMPANY_DETAILS", actions: ["view", "add", "edit", "del", "excel", "print"], icon: LuBuilding2, description: "Manage company details, addresses, tax information and logos." },
       {
         label: "User Master",
         href: "/dashboard/users",
@@ -107,6 +108,9 @@ export const navCategories: Record<string, NavCategory> = {
     label: "Masters",
     icon: LuFolders,
     items: [
+      { label: "Customer Info", href: "/dashboard/customer-info", menuId: "CUSTOMER_INFO", actions: ["view", "edit", "excel", "print"], icon: LuUsers, description: "Manage customers linked to Petty Cash transactions." },
+      { label: "Cost Center", href: "/dashboard/cost-center", menuId: "COST_CENTER", actions: ["view", "add", "edit", "del", "excel", "print"], icon: LuBuilding2, description: "Manage cost centers and their address and connection details." },
+      { label: "Expense Types", href: "/dashboard/expense-types", menuId: "EXPENSE_TYPES", actions: ["view", "add", "edit", "del", "excel", "print"], icon: LuTags, description: "Manage expense types for the signed-in user." },
       {
         label: "Company Master",
         href: "/dashboard/company",
@@ -172,6 +176,7 @@ export const navCategories: Record<string, NavCategory> = {
     label: "Transactions",
     icon: LuClipboardList,
     items: [
+      { label: "Petty Cash Expenses", href: "/dashboard/petty-cash-expenses", menuId: "PETTY_CASH_EXPENSES", actions: ["view", "add", "edit", "del", "excel", "print"], icon: LuWallet, description: "Record multiple cash expenses against an expense type." },
       {
         label: "Transaction Entries",
         href: "/dashboard/tranwt",
