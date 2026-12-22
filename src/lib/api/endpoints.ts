@@ -127,11 +127,15 @@ export const VENDOR_PAYMENT = {
 } as const;
 
 export const COST_CENTRE = { ROOT: "/costcentre", BY_ID: (id: string) => `/costcentre/${encodeURIComponent(id)}` } as const;
-export const PETTY_CASH = { ROOT: "/expensesTran", BULK: "/expensesTran/bulk", BY_ID: (sno: number) => `/expensesTran/${sno}`, BY_ROW: (billNo: string, rowSign: string) => `/expensesTran/${encodeURIComponent(billNo)}/${encodeURIComponent(rowSign)}`, CANCEL: (billNo: string, rowSign: string) => `/expensesTran/${encodeURIComponent(billNo)}/${encodeURIComponent(rowSign)}/cancel` } as const;
+export const PETTY_CASH = { ROOT: "/expensesTran", BULK: "/expensesTran/bulk", BY_ID: (sno: number) => `/expensesTran/${sno}`, BY_ROW: (billNo: string, rowSign: string) => `/expensesTran/${encodeURIComponent(billNo)}/${encodeURIComponent(rowSign)}`, CANCEL: (uniqueKey: string) => `/expensesTran/cancel/${encodeURIComponent(uniqueKey)}` } as const;
 export const COMPANY_DETAILS = { ROOT: "/company-details", BY_ID: (id: string) => `/company-details/${encodeURIComponent(id)}` } as const;
 export const EXPENSE_TYPE = { ROOT: "/expenseType", BY_ID: (id: number) => `/expenseType/${id}` } as const;
 export const CUSTOMER_INFO = { ROOT: "/customerinfo", BY_ID: (sno: number) => `/customerinfo/${sno}`, BY_KEY: (key: string) => `/customerinfo/by-key/${encodeURIComponent(key)}` } as const;
 
 export const REPORTS = {
   TRANSFER_LETTER: "/reports/transfer-letter",
+} as const;
+
+export const MAIL = {
+  SEND_TRANSFER_LETTER: (uniqueKey: string) => `/mail/transfer-letter/${encodeURIComponent(uniqueKey)}/send`,
 } as const;

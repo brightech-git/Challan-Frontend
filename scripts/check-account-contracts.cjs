@@ -22,6 +22,14 @@ Module._load = function (name, parent, isMain) {
 };
 
 async function main() {
+  const { mailService } = require(path.join(root, "src/services/mailService.ts"));
+  await mailService.sendTransferLetter(" SFL270001 ", { toEmail: " bank@example.com ", subject: " Transfer letter ", body: " Please find attached. " });
+  assert.deepEqual(calls.at(-1), {
+    method: "post", url: "/mail/transfer-letter/SFL270001/send",
+    body: { toEmail: "bank@example.com", subject: "Transfer letter", body: "Please find attached." },
+  });
+  await mailService.sendTransferLetter("KEY/1", { toEmail: "bank@example.com", subject: "Letter", body: "Attached" });
+  assert.equal(calls.at(-1).url, "/mail/transfer-letter/KEY%2F1/send");
   const { partyIdSchema } = require(path.join(root, "src/lib/accountValidation.ts"));
   const schema = partyIdSchema("ID");
   for (const [input, expected] of [["1", "001"], ["001", "001"], [" bts ", "BTS"], ["M G", "M G"]]) {

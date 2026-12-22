@@ -14,8 +14,6 @@ const NavLink = chakra(NextLink);
 /** Height of the sticky header; the rail is offset by the same amount. */
 export const TOPBAR_HEIGHT = "54px";
 
-const COLLAPSE_STORAGE_KEY = "sidebar-collapsed";
-
 const focusRing = { outline: "2px solid", outlineColor: "brand.focusRing", outlineOffset: "-2px" };
 
 /** Small rounded tile behind every sidebar icon; filled when current. */
@@ -267,13 +265,15 @@ export function SidebarContent({
 
 /** Desktop rail. Phones use MobileNav.tsx instead. */
 export function Sidebar() {
-  const [collapsed, setCollapsed] = useState(
-    () => window.localStorage.getItem(COLLAPSE_STORAGE_KEY) === "true"
-  );
+  const pathname = usePathname();
+  return <DesktopSidebar key={pathname} />;
+}
+
+function DesktopSidebar() {
+  const [collapsed, setCollapsed] = useState(true);
 
   const updateCollapsed = (next: boolean) => {
     setCollapsed(next);
-    window.localStorage.setItem(COLLAPSE_STORAGE_KEY, String(next));
   };
 
   const toggleLabel = collapsed ? "Expand sidebar" : "Collapse sidebar";
@@ -281,6 +281,10 @@ export function Sidebar() {
   return (
     <Box
       className="no-print"
+      onMouseEnter={() => updateCollapsed(false)}
+      onMouseLeave={() => updateCollapsed(true)}
+      onFocusCapture={() => updateCollapsed(false)}
+      onBlurCapture={(event) => { if (!event.currentTarget.contains(event.relatedTarget as Node | null)) updateCollapsed(true); }}
       display={{ base: "none", md: "block" }}
       position="sticky"
       top={`calc(${TOPBAR_HEIGHT} + 8px)`}
@@ -303,7 +307,7 @@ export function Sidebar() {
         bg="bg.panel"
         boxShadow="rail"
       >
-        <SidebarContent collapsed={collapsed} onExpand={() => updateCollapsed(false)} />
+        <SidebarContent collapsed={collapsed} onExpand={() => updateCollapsed(false)} onNavigate={() => updateCollapsed(true)} />
       </Stack>
 
       {/* Tab on the sidebar's right edge. */}

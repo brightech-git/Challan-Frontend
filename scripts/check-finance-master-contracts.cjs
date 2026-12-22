@@ -35,9 +35,15 @@ Module._load = function (name, parent, isMain) {
   assert.equal(calls.at(-1).url, "/expenseType/7"); assert.equal(calls.at(-1).method, "delete");
   console.log("Cost Center and Expense Type CRUD contract checks passed.");
   const { pettyCashService } = require(path.join(root, "src/services/pettyCashService.ts"));
-  await pettyCashService.list("2026-12-21", "2026-12-21");
+  const beforeMissingCost = calls.length;
+  assert.deepEqual(await pettyCashService.list("2026-12-21", "2026-12-21", ""), []);
+  assert.equal(calls.length, beforeMissingCost);
+  await pettyCashService.list("2026-12-21", "2026-12-21", "SFL");
   assert.equal(calls.at(-1).url, "/expensesTran");
   assert.equal(calls.at(-1).body.params.fromDate, "2026-12-21");
+  assert.equal(calls.at(-1).body.params.costId, "SFL");
+  await pettyCashService.list("2026-12-21", "2026-12-21", "SFT");
+  assert.equal(calls.at(-1).body.params.costId, "SFT");
   const sample = [
     { sno: 68, billNo: "0001", rowSign: "SFJ270001-3", uniqueKey: "SFJ270001", expenseTypeId: 1, paymentAmount: "260.00", receiptAmount: "100.00", billStatus: "N" },
     { sno: 66, billNo: "0001", rowSign: "SFJ270001-1", uniqueKey: "SFJ270001", expenseTypeId: 1, paymentAmount: "500.00", receiptAmount: "300.00", billStatus: "N" },
@@ -45,7 +51,7 @@ Module._load = function (name, parent, isMain) {
   ];
   listedRows = [{ uniqueKey: "SFJ270001", count: 3, totalPayment: 1960, totalReceipt: 900, totalExpenses: 1060,
     customer: { sno: 9, customerName: "MURUGAN TRADERS" }, items: sample }];
-  const groupedRows = await pettyCashService.list("2026-12-21", "2026-12-21");
+  const groupedRows = await pettyCashService.list("2026-12-21", "2026-12-21", "SFJ");
   assert.equal(groupedRows.length, 3);
   assert.equal(groupedRows[0].customer.customerName, "MURUGAN TRADERS");
   assert.equal(groupedRows[0].rowSign, "SFJ270001-3");
@@ -101,8 +107,8 @@ Module._load = function (name, parent, isMain) {
   assert.equal(uploadedExpense.rowSign, "SFJ270001-1");
   assert.equal("amount" in uploadedExpense, false);
   assert.equal("paymentType" in uploadedExpense, false);
-  await pettyCashService.cancel(sample[1], " Wrong entry ");
-  assert.equal(calls.at(-1).url, "/expensesTran/0001/SFJ270001-1/cancel");
+  await pettyCashService.cancel(sample[1].uniqueKey, " Wrong entry ");
+  assert.equal(calls.at(-1).url, "/expensesTran/cancel/SFJ270001");
   assert.equal(calls.at(-1).method, "post");
   assert.equal(calls.at(-1).config.params.cancelRemarks, "Wrong entry");
   await pettyCashService.remove(66);

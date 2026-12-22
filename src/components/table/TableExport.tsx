@@ -22,8 +22,9 @@ function textValue(value: ReactNode): string {
   return "";
 }
 
-export function TableExport<T>({ title, columns, rows, pageRows, disabled }: {
-  title: string; columns: ColumnConfig<T>[]; rows: T[]; pageRows: T[]; disabled?: boolean;
+export function TableExport<T>({ title, columns, rows, pageRows, disabled, iconOnly = false, footer }: {
+  title: string; columns: ColumnConfig<T>[]; rows: T[]; pageRows: T[]; disabled?: boolean; iconOnly?: boolean;
+  footer?: (records: T[]) => Record<string, ExportValue>;
 }) {
   const path = usePathname();
   const menu = getCurrentPage(path)?.menuId;
@@ -61,16 +62,16 @@ export function TableExport<T>({ title, columns, rows, pageRows, disabled }: {
   const exportRows = scope === "page" ? currentPageRows : scope === "selected" ? selectedRows : resultRows;
   const makeData = (records: T[]): ExportData => ({
     title: reportTitle, appearance,
-    rowStyles: (() => { try { return Object.fromEntries(parseExportRowNumbers(styleRows, exportRows.length).filter((index) => index < records.length).map((index) => [index, { bold, color, background }])); } catch { return {}; } })(),
+    rowStyles: { ...(() => { try { return Object.fromEntries(parseExportRowNumbers(styleRows, exportRows.length).filter((index) => index < records.length).map((index) => [index, { bold, color, background }])); } catch { return {}; } })(), ...(footer ? { [records.length]: { bold: true } } : {}) },
     columnStyles: styleColumn ? { [styleColumn]: { bold, color, background } } : {},
     branding: { companyName: "", phone: "", email: "", generatedBy: user?.name ?? "", generatedAt: new Date().toISOString() },
     columns: activeColumns.map((col) => ({ key: col.key, label: col.header })),
-    rows: records.map((row) => activeColumns.map((col): ExportValue => {
+    rows: [...records.map((row) => activeColumns.map((col): ExportValue => {
       if (col.exportValue) return col.exportValue(row);
       const raw = (row as Record<string, unknown>)[col.key];
       if (raw != null && ["string", "number", "boolean"].includes(typeof raw)) return raw as ExportValue;
       return col.render ? textValue(col.render(row)) : null;
-    })),
+    })), ...(footer ? [activeColumns.map((col) => footer(records)[col.key] ?? null)] : [])],
   });
   const preview = htmlDocument(makeData(exportRows.slice(0, 100)), orientation);
   const show = () => {
@@ -97,7 +98,7 @@ export function TableExport<T>({ title, columns, rows, pageRows, disabled }: {
   };
   if (!available.length) return null;
   return <>
-    <Button size="sm" variant="outline" disabled={disabled || !rows.length} onClick={show}><LuDownload /> Export</Button>
+    <Button size="sm" variant="outline" aria-label={`Export ${title}`} title={`Export ${title}`} px={iconOnly ? 2 : undefined} disabled={disabled || !rows.length} onClick={show}><LuDownload />{!iconOnly && " Export"}</Button>
     <Dialog.Root open={open} placement="center" scrollBehavior="inside" closeOnInteractOutside={false} onOpenChange={({ open: next }) => { if (!busy) setOpen(next); }}>
       <Portal><Dialog.Backdrop backdropFilter="blur(3px)" /><Dialog.Positioner p={{ base: 2, md: 4 }}><Dialog.Content width="full" maxW={more ? "1400px" : "800px"} maxH="94dvh" borderRadius="xl" overflow="hidden">
         <Dialog.Header bg="brand.solid" color="brand.contrast" px={4} py={2.5} alignItems="center">

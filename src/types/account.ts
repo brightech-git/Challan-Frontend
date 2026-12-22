@@ -28,6 +28,7 @@ export type PaymentStatus = (typeof PAYMENT_STATUSES)[number];
 
 // Mirrors com.Brightech.Challan.VendorPaymentDetails.VendorPaymentDetails
 export interface VendorPayment {
+  billNo?: string | null;
   sno: number;
   companyId: string;
   companyName?: string | null;

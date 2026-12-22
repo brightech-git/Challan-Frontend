@@ -12,6 +12,7 @@ import { ColumnConfig } from "@/components/table/types";
 import { BulkPaymentDialog } from "./BulkPaymentDialog";
 import { CancelPaymentButton } from "./CancelPaymentButton";
 import { PrintTransferButton } from "./PrintTransferButton";
+import { SendTransferButton } from "./SendTransferButton";
 import { useAccountDetails, useMenuAccess, useSaveVendorPayment, useVendorPayments } from "@/hooks";
 import {
   PAYMENT_MODES,
@@ -165,6 +166,7 @@ export default function VendorPaymentsPage() {
   ];
 
   const columns: ColumnConfig<VendorPayment>[] = [
+    { key: "billNo", header: "Bill No." },
     { key: "companyName", header: "Company Name", exportValue: (row) => row.companyName ?? companies.get(row.companyId) ?? row.companyId,
       render: (row) => row.companyName ?? companies.get(row.companyId) ?? `ID ${row.companyId}` },
     { key: "vendorName", header: "Vendor Name", exportValue: (row) => row.vendorName ?? vendors.get(row.vendorId) ?? row.vendorId,
@@ -178,7 +180,6 @@ export default function VendorPaymentsPage() {
     },
     { key: "paymentDate", header: "Date", render: (row) => row.paymentDate.split("-").reverse().join("-") },
     { key: "sno", header: "Payment No." },
-    { key: "uniqueKey", header: "Unique Key" },
     { key: "companyId", header: "Company ID" },
     { key: "vendorId", header: "Vendor ID" },
     { key: "paymentMode", header: "Mode" },
@@ -254,8 +255,10 @@ export default function VendorPaymentsPage() {
         title="Payment List"
         rowBackground={(row) => row.paymentStatus === "Cancelled" ? "red.subtle" : undefined}
         groupBy={(row) => row.uniqueKey?.trim() || `Payment #${row.sno}`}
+        groupLabel={(row) => row.billNo || "—"}
         groupActions={(entries) => entries[0]?.uniqueKey ? <HStack gap={1}>
-          {allowed.print && <PrintTransferButton uniqueKey={entries[0].uniqueKey} />}
+          {allowed.print && entries.every((row) => row.paymentStatus !== "Cancelled" && row.billStatus !== "Y") && <PrintTransferButton uniqueKey={entries[0].uniqueKey} />}
+          {allowed.print && entries.every((row) => row.paymentStatus !== "Cancelled" && row.billStatus !== "Y") && <SendTransferButton uniqueKey={entries[0].uniqueKey} companyName={entries[0].companyName || companies.get(entries[0].companyId)} />}
           {allowed.edit && entries.some((row) => row.paymentStatus !== "Cancelled") && <CancelPaymentButton target={{ uniqueKey: entries[0].uniqueKey }} />}
         </HStack> : null}
         groupTotals={(entries) => ({ amount: formatAmount(entries.reduce((sum, payment) => sum + Number(payment.amount), 0)) })}

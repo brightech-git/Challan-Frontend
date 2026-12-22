@@ -23,8 +23,9 @@ export interface PettyCashBulk {
   items: { billDate: string; paymentAmount: string; receiptAmount: string; expenseTypeId: number; remarks?: string | null; billCopy?: File }[];
 }
 export const pettyCashService = {
-  list: async (fromDate: string, toDate: string) => {
-    const groups = await unwrap<(PettyCashGroup | PettyCashRow)[]>(apiClient.get(PETTY_CASH.ROOT, { params: { fromDate: fromDate || undefined, toDate: toDate || undefined } }));
+  list: async (fromDate: string, toDate: string, costId: string) => {
+    if (!costId.trim()) return [];
+    const groups = await unwrap<(PettyCashGroup | PettyCashRow)[]>(apiClient.get(PETTY_CASH.ROOT, { params: { costId: costId.trim(), fromDate: fromDate || undefined, toDate: toDate || undefined } }));
     return groups.flatMap((entry): PettyCashRow[] => "items" in entry
       ? entry.items.map((row) => ({ ...row, uniqueKey: row.uniqueKey || entry.uniqueKey, customer: entry.customer }))
       : [entry]);
@@ -45,5 +46,5 @@ export const pettyCashService = {
     return unwrap<PettyCashRow>(apiClient.put(row.rowSign ? PETTY_CASH.BY_ROW(row.billNo, row.rowSign) : PETTY_CASH.BY_ID(row.sno), body, { headers: { "Content-Type": undefined } }));
   },
   remove: (sno: number) => unwrap<void>(apiClient.delete(PETTY_CASH.BY_ID(sno))),
-  cancel: (row: Pick<PettyCashRow, "billNo" | "rowSign">, cancelRemarks: string) => unwrap<PettyCashRow>(apiClient.post(PETTY_CASH.CANCEL(row.billNo, row.rowSign), null, { params: { cancelRemarks: cancelRemarks.trim() } })),
+  cancel: (uniqueKey: string, cancelRemarks: string) => unwrap<PettyCashGroup>(apiClient.post(PETTY_CASH.CANCEL(uniqueKey), null, { params: { cancelRemarks: cancelRemarks.trim() } })),
 };

@@ -26,6 +26,7 @@ const ACTIONS_EDGE = "-1px 0 0 var(--chakra-colors-border), -6px 0 8px -6px rgba
 export interface DataTableProps<T> {
   rowBackground?: (row: T) => string | undefined;
   groupBy?: (row: T) => string;
+  groupLabel?: (row: T) => ReactNode;
   groupActions?: (rows: T[]) => ReactNode;
   groupTotals?: (rows: T[]) => Record<string, ReactNode>;
   columns: ColumnConfig<T>[];
@@ -67,6 +68,7 @@ const PAGE_SIZES = [10, 25, 50, 100];
 export function DataTable<T>({
   rowBackground,
   groupBy,
+  groupLabel,
   groupActions,
   groupTotals,
   columns,
@@ -279,7 +281,7 @@ export function DataTable<T>({
                 {groupBy && (index === 0 || groupBy(rows[index - 1]) !== groupBy(row)) && (
                   <Table.Row bg="brand.subtle"><Table.Cell colSpan={columnCount} fontWeight="bold" color="brand.fg">
                     <HStack gap={3} width="fit-content" position="sticky" insetStart={3}>
-                      <Text>{groupBy(row)}</Text>{groupActions?.(grouped.get(groupBy(row)) ?? [])}
+                      <Text>{groupLabel ? groupLabel(row) : groupBy(row)}</Text>{groupActions?.(grouped.get(groupBy(row)) ?? [])}
                     </HStack>
                   </Table.Cell></Table.Row>
                 )}
