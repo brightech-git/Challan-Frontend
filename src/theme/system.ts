@@ -110,16 +110,16 @@ const config = defineConfig({
 
         pageBg: mode("#fafbfd", "#0b0f18"),
         scrollbar: mode("{colors.brand.300}", "{colors.brand.800}"),
-        tableHeaderBg: mode("#eaeff9", "#1c2433"),
+        tableHeaderBg: mode("{colors.brand.100}", "{colors.brand.900}"),
         /** Faint brand wash: row hover, active surfaces, toolbars. */
-        brandTint: mode("{colors.brand.50}", "#182033"),
+        brandTint: mode("{colors.brand.50}", "{colors.brand.900}"),
 
         // Light navigation rail (Sidebar.tsx): white card, primary accents.
         sidebar: {
-          border: mode("#dfe6f6", "#2a303b"),
+          border: mode("{colors.brand.200}", "#2a303b"),
           fg: mode("#414857", "#c3c9d3"),
-          hoverBg: mode("#f0f5ff", "#1a2336"),
-          activeBg: mode("{colors.brand.100}", "#1b2947"),
+          hoverBg: mode("{colors.brand.50}", "{colors.brand.900}"),
+          activeBg: mode("{colors.brand.100}", "{colors.brand.900}"),
           activeFg: mode("{colors.brand.600}", "{colors.brand.300}"),
           tileBg: mode("#f3f4f6", "#212730"),
           tileFg: mode("#5d636f", "#9aa2ae"),
@@ -131,20 +131,20 @@ const config = defineConfig({
           "0 1px 2px rgba(0, 0, 0, 0.4)"
         ),
         rail: mode(
-          "0 1px 2px rgba(17, 24, 38, 0.05), 0 12px 32px -12px rgba(47, 103, 255, 0.2)",
+          "0 1px 2px rgba(17, 24, 38, 0.05), 0 12px 32px -12px rgba(var(--app-primary-rgb, 30, 58, 138), 0.2)",
           "0 1px 2px rgba(0, 0, 0, 0.4)"
         ),
         header: mode(
-          "0 8px 24px -18px rgba(47, 103, 255, 0.4)",
+          "0 8px 24px -18px rgba(var(--app-primary-rgb, 30, 58, 138), 0.4)",
           "0 1px 2px rgba(0, 0, 0, 0.4)"
         ),
-        tile: { value: "0 4px 12px -4px rgba(47, 103, 255, 0.6)" },
+        tile: { value: "0 4px 12px -4px rgba(var(--app-primary-rgb, 30, 58, 138), 0.6)" },
       },
       gradients: {
-        brand: { value: "linear-gradient(135deg, #2f67ff, #53a3f2)" },
+        brand: { value: "linear-gradient(135deg, var(--chakra-colors-brand-600), var(--chakra-colors-brand-500))" },
         banner: mode(
-          "linear-gradient(100deg, #cddcff, #dde8ff 55%, #d3e7fc)",
-          "linear-gradient(100deg, #1b2947, #172138 55%, #182b40)"
+          "linear-gradient(100deg, var(--chakra-colors-brand-200), var(--chakra-colors-brand-100) 55%, var(--chakra-colors-brand-50))",
+          "linear-gradient(100deg, var(--chakra-colors-brand-900), var(--chakra-colors-brand-950) 55%, var(--chakra-colors-brand-800))"
         ),
       },
     },

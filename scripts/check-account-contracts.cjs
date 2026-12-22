@@ -67,14 +67,14 @@ async function main() {
   assert.equal(calls.at(-1).method, "delete");
   const { bulkPaymentSchema, bulkPaymentEntrySchema } = require(path.join(root, "src/lib/vendorPaymentValidation.ts"));
   const { companyId, vendorId, ...row } = payment;
-  const draftRow = { ...row, amount: "25000.50", transactionRefNo: "", chequeNo: "", invoiceNo: "INV-1001", remarks: "" };
-  const bulk = bulkPaymentSchema.parse({ companyId, vendorId, payments: [draftRow, { ...draftRow, amount: "53005.00", invoiceNo: "INV-1002" }] });
+  const draftRow = { ...row, vendorId, amount: "25000.50", transactionRefNo: "", chequeNo: "", invoiceNo: "INV-1001", remarks: "" };
+  const bulk = bulkPaymentSchema.parse({ companyId, vendorId, chequeNo: "000123", payments: [draftRow, { ...draftRow, vendorId: "slt", amount: "53005.00", invoiceNo: "INV-1002" }] });
   assert.equal(bulk.payments.length, 2);
   assert.equal(bulk.payments[0].transactionRefNo, null);
   assert.equal(bulk.payments[0].companyId, undefined);
   assert.equal(bulkPaymentSchema.safeParse({ ...bulk, payments: [] }).success, false);
   for (const invalidRow of [{ ...draftRow, amount: "0.00" }, { ...draftRow, amount: "1.234" }, { ...draftRow, paymentDate: "2026-02-30" }, { ...draftRow, paymentMode: "" }]) {
-    assert.equal(bulkPaymentSchema.safeParse({ companyId, vendorId, payments: [draftRow, invalidRow] }).success, false);
+    assert.equal(bulkPaymentSchema.safeParse({ companyId, vendorId, chequeNo: "000123", payments: [draftRow, invalidRow] }).success, false);
   }
   const beforeBulk = calls.length;
   await vendorPaymentService.createBulk(bulk);
@@ -82,14 +82,23 @@ async function main() {
   assert.equal(calls.at(-1).url, "/vendorpaymentdetails/bulk");
   assert.equal(calls.at(-1).method, "post");
   assert.equal(calls.at(-1).body.companyId, "001");
-  assert.equal(calls.at(-1).body.vendorId, "BTS");
+  assert.equal(calls.at(-1).body.chequeNo, "000123");
+  assert.equal(calls.at(-1).body.payments.some((entry) => "chequeNo" in entry), false);
+  assert.equal(calls.at(-1).body.vendorId, undefined);
   assert.equal(calls.at(-1).body.payments[0].amount, "25000.50");
   assert.equal(calls.at(-1).body.payments[1].amount, "53005.00");
-  assert.equal(calls.at(-1).body.payments[0].vendorId, undefined);
-  const sharedCheque = bulkPaymentEntrySchema.parse({ companyId, vendorId, chequeNo: " 000123 ", payments: [draftRow, { ...draftRow, amount: "53005.00" }] });
-  assert.equal(sharedCheque.chequeNo, undefined);
-  assert.deepEqual(sharedCheque.payments.map((entry) => entry.chequeNo), ["000123", "000123"]);
+  assert.equal(calls.at(-1).body.payments[0].vendorId, "BTS");
+  assert.equal(calls.at(-1).body.payments[1].vendorId, "SLT");
+  const sharedCheque = bulkPaymentEntrySchema.parse({ companyId, vendorId: "", chequeNo: " 000123 ", payments: [draftRow, { ...draftRow, vendorId: "SLT", amount: "53005.00" }] });
+  assert.equal(sharedCheque.chequeNo, "000123");
+  assert.equal(sharedCheque.vendorId, undefined);
+  assert.deepEqual(sharedCheque.payments.map((entry) => entry.vendorId), ["BTS", "SLT"]);
+  assert.equal(bulkPaymentSchema.safeParse({ companyId, chequeNo: "000123", payments: [{ ...draftRow, vendorId: "" }] }).success, false);
+  assert.deepEqual(sharedCheque.payments.map((entry) => entry.chequeNo), [undefined, undefined]);
   assert.equal(bulkPaymentEntrySchema.safeParse({ companyId, vendorId, chequeNo: "1".repeat(21), payments: [draftRow] }).success, false);
+  for (const chequeNo of ["", "   "]) {
+    assert.equal(bulkPaymentEntrySchema.safeParse({ companyId, vendorId: "", chequeNo, payments: [draftRow] }).success, false);
+  }
   console.log("Account/payment CRUD contracts and string-ID validation passed.");
 }
 main().catch((error) => { console.error(error); process.exitCode = 1; });

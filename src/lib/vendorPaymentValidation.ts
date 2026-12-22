@@ -14,14 +14,17 @@ export const paymentRowSchema = z.object({
   transactionRefNo: optionalText(50), chequeNo: optionalText(20), invoiceNo: optionalText(50), remarks: optionalText(250),
 });
 export const bulkPaymentSchema = z.object({
-  companyId: partyIdSchema("Company ID"), vendorId: partyIdSchema("Vendor ID"),
-  payments: z.array(paymentRowSchema).min(1, "Add at least one payment"),
+  companyId: partyIdSchema("Company ID"),
+  chequeNo: z.string().trim().min(1, "Cheque number is required").max(20, "Use at most 20 characters"),
+  payments: z.array(paymentRowSchema.omit({ chequeNo: true }).extend({ vendorId: partyIdSchema("Vendor ID") })).min(1, "Add at least one payment"),
 });
 
-/** One cheque entered for the entire batch; the API stores it on each payment. */
+/** Company and cheque are sent once; each payment has its own vendor. */
 export const bulkPaymentEntrySchema = bulkPaymentSchema.extend({
-  chequeNo: z.string().trim().max(20, "Use at most 20 characters"),
-}).transform(({ chequeNo, ...input }) => ({
-  ...input,
-  payments: input.payments.map((payment) => ({ ...payment, chequeNo: chequeNo || null })),
+  // The next vendor being entered; added rows retain their own vendor IDs.
+  vendorId: z.string().trim().max(3),
+}).transform(({ chequeNo, companyId, payments }) => ({
+  companyId,
+  chequeNo,
+  payments,
 }));

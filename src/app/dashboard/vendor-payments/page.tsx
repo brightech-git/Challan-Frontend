@@ -9,11 +9,10 @@ import { DynamicForm, FieldConfig, FormValues, type SelectOption } from "@/compo
 import { AddNewButton, MasterDialogFrame, useMasterDialog } from "@/components/master";
 import { DataTable } from "@/components/table";
 import { ColumnConfig } from "@/components/table/types";
-import { ConfirmDelete } from "@/components/ui/confirm-delete";
 import { BulkPaymentDialog } from "./BulkPaymentDialog";
 import { CancelPaymentButton } from "./CancelPaymentButton";
 import { PrintTransferButton } from "./PrintTransferButton";
-import { useAccountDetails, useDeleteVendorPayment, useMenuAccess, useSaveVendorPayment, useVendorPayments } from "@/hooks";
+import { useAccountDetails, useMenuAccess, useSaveVendorPayment, useVendorPayments } from "@/hooks";
 import {
   PAYMENT_MODES,
   PAYMENT_STATUSES,
@@ -72,10 +71,10 @@ function FilterSelect({
   onChange: (value: string) => void;
 }) {
   return (
-    <Field.Root width={{ base: "full", sm: "190px" }}>
+    <Field.Root flex="1 1 135px" minW="120px" maxW="190px" gap={1}>
       <Field.Label fontSize="xs">{label}</Field.Label>
       <NativeSelect.Root size="sm">
-        <NativeSelect.Field value={value ?? ""} onChange={(event) => onChange(event.target.value)}>
+        <NativeSelect.Field height="30px" fontSize="xs" value={value ?? ""} onChange={(event) => onChange(event.target.value)}>
           <option value="">All</option>
           {options.map((option) => (
             <option key={option.value} value={option.value}>{option.label}</option>
@@ -97,7 +96,6 @@ export default function VendorPaymentsPage() {
   const companyAccounts = useAccountDetails("company");
   const vendorAccounts = useAccountDetails("vendor");
   const savePayment = useSaveVendorPayment();
-  const deletePayment = useDeleteVendorPayment();
 
   const companies = useMemo(() => partyNames(companyAccounts.data), [companyAccounts.data]);
   const vendors = useMemo(() => partyNames(vendorAccounts.data), [vendorAccounts.data]);
@@ -167,33 +165,25 @@ export default function VendorPaymentsPage() {
   ];
 
   const columns: ColumnConfig<VendorPayment>[] = [
-    { key: "sno", header: "No" },
-    { key: "uniqueKey", header: "Unique key" },
-    {
-      key: "paymentDate",
-      header: "Date",
-      render: (row) => row.paymentDate.split("-").reverse().join("-"),
-    },
-    { key: "vendorId", header: "Vendor ID" },
-    { key: "vendorName", header: "Vendor", exportValue: (row) => row.vendorName ?? vendors.get(row.vendorId) ?? null,
+    { key: "companyName", header: "Company Name", exportValue: (row) => row.companyName ?? companies.get(row.companyId) ?? row.companyId,
+      render: (row) => row.companyName ?? companies.get(row.companyId) ?? `ID ${row.companyId}` },
+    { key: "vendorName", header: "Vendor Name", exportValue: (row) => row.vendorName ?? vendors.get(row.vendorId) ?? row.vendorId,
       render: (row) => row.vendorName ?? vendors.get(row.vendorId) ?? `ID ${row.vendorId}` },
-    { key: "companyCode", header: "Company ID", exportValue: (row) => row.companyId, render: (row) => row.companyId },
-    { key: "companyId", header: "Company", render: (row) => companies.get(row.companyId) ?? `ID ${row.companyId}` },
     { key: "amount", header: "Amount (₹)", align: "right", render: (row) => formatAmount(row.amount) },
-    { key: "paymentMode", header: "Mode" },
+    { key: "chequeNo", header: "Cheque No." },
     {
       key: "paymentStatus",
       header: "Status",
-      render: (row) => (
-        <Badge colorPalette={statusColors[row.paymentStatus] ?? "gray"}>{row.paymentStatus}</Badge>
-      ),
+      render: (row) => <Badge colorPalette={statusColors[row.paymentStatus] ?? "gray"}>{row.paymentStatus}</Badge>,
     },
+    { key: "paymentDate", header: "Date", render: (row) => row.paymentDate.split("-").reverse().join("-") },
+    { key: "sno", header: "Payment No." },
+    { key: "uniqueKey", header: "Unique Key" },
+    { key: "companyId", header: "Company ID" },
+    { key: "vendorId", header: "Vendor ID" },
+    { key: "paymentMode", header: "Mode" },
     { key: "invoiceNo", header: "Invoice No" },
-    {
-      key: "reference",
-      header: "Ref / Cheque No",
-      render: (row) => [row.transactionRefNo, row.chequeNo].filter(Boolean).join(" / "),
-    },
+    { key: "transactionRefNo", header: "Transaction Ref No" },
     { key: "remarks", header: "Remarks" },
     { key: "vendorAccountNo", header: "Vendor Account" },
     { key: "vendorBankName", header: "Vendor Bank" },
@@ -209,11 +199,6 @@ export default function VendorPaymentsPage() {
     { key: "createdAt", header: "Created At" },
     { key: "updatedAt", header: "Updated At" },
   ];
-
-  const openEdit = (payment: VendorPayment) => {
-    savePayment.reset();
-    form.edit(payment);
-  };
 
   const openCreate = () => {
     savePayment.reset();
@@ -246,25 +231,25 @@ export default function VendorPaymentsPage() {
   return (
     <>
       {allowed.add && <AddNewButton onClick={openCreate} />}
-      <HStack gap={3} mb={4} flexWrap="wrap" align="flex-end">
+      <HStack gap={2} rowGap={2} mb={3} flexWrap="wrap" align="flex-end" width="100%">
         <FilterSelect label="Vendor" value={filters.vendorId} options={partyOptions(vendors)} onChange={setFilter("vendorId")} />
         <FilterSelect label="Company" value={filters.companyId} options={partyOptions(companies)} onChange={setFilter("companyId")} />
         <FilterSelect label="Status" value={filters.paymentStatus} options={toOptions(PAYMENT_STATUSES)} onChange={setFilter("paymentStatus")} />
-        <Field.Root width={{ base: "calc(50% - 6px)", sm: "150px" }}>
+        <Field.Root flex="1 1 140px" minW="135px" maxW="155px" gap={1}>
           <Field.Label fontSize="xs">From date</Field.Label>
-          <Input size="sm" type="date" max={filters.toDate} value={filters.fromDate ?? ""} onChange={(event) => setFilter("fromDate")(event.target.value)} />
+          <Input size="sm" height="30px" fontSize="xs" type="date" max={filters.toDate} value={filters.fromDate ?? ""} onChange={(event) => setFilter("fromDate")(event.target.value)} />
         </Field.Root>
-        <Field.Root width={{ base: "calc(50% - 6px)", sm: "150px" }}>
+        <Field.Root flex="1 1 140px" minW="135px" maxW="155px" gap={1}>
           <Field.Label fontSize="xs">To date</Field.Label>
-          <Input size="sm" type="date" min={filters.fromDate} value={filters.toDate ?? ""} onChange={(event) => setFilter("toDate")(event.target.value)} />
+          <Input size="sm" height="30px" fontSize="xs" type="date" min={filters.fromDate} value={filters.toDate ?? ""} onChange={(event) => setFilter("toDate")(event.target.value)} />
         </Field.Root>
-        {hasFilters && <Button size="sm" variant="ghost" onClick={() => setFilters(todayDateRange())}>Reset filters</Button>}
+        <Field.Root flex="2 1 180px" minW="180px" gap={1}><Field.Label fontSize="xs">Search payments</Field.Label>
+          <Input size="sm" height="30px" fontSize="xs" value={filters.search ?? ""} onChange={(event) => setFilter("search")(event.target.value)} placeholder="Search payments..." />
+        </Field.Root>
+        {hasFilters && <Button size="sm" height="30px" fontSize="xs" px={2} flexShrink={0} variant="ghost" onClick={() => setFilters(todayDateRange())}>Reset filters</Button>}
       </HStack>
 
       {filters.fromDate && filters.toDate && filters.fromDate > filters.toDate && <Text role="alert" color="fg.error" mb={3}>From date must be on or before To date.</Text>}
-      <Field.Root mb={3} maxW="320px"><Field.Label fontSize="xs">Search payments</Field.Label>
-        <Input size="sm" value={filters.search ?? ""} onChange={(event) => setFilter("search")(event.target.value)} placeholder="Search payments..." />
-      </Field.Root>
       <DataTable<VendorPayment>
         title="Payment List"
         rowBackground={(row) => row.paymentStatus === "Cancelled" ? "red.subtle" : undefined}
@@ -282,21 +267,6 @@ export default function VendorPaymentsPage() {
         isLoading={isLoading}
         error={error?.message}
         emptyMessage={hasFilters ? "No payments match these filters." : "No payments yet."}
-        onEdit={allowed.edit ? (row) => { if (row.paymentStatus !== "Cancelled") openEdit(row); } : undefined}
-        extraActions={
-          allowed.del || allowed.edit
-            ? (row) => (
-                <HStack gap={1}>
-                {allowed.edit && row.paymentStatus !== "Cancelled" && <CancelPaymentButton target={{ sno: row.sno }} />}
-                {allowed.del && <ConfirmDelete
-                  title="Delete this payment?"
-                  description={`Payment ${row.sno} of ₹${formatAmount(row.amount)} to ${vendors.get(row.vendorId) ?? `vendor ${row.vendorId}`} will be permanently deleted. To keep the record, set its status to Cancelled instead.`}
-                  onConfirm={() => deletePayment.mutateAsync(row.sno)}
-                />}
-                </HStack>
-              )
-            : undefined
-        }
       />
       {form.open && !editing && <BulkPaymentDialog key={form.version} companies={companyOptions} vendors={vendorOptions}
         canPrint={allowed.print}

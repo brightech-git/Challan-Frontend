@@ -73,7 +73,7 @@ export const vendorPaymentService = {
   },
   createBulk(input: VendorPaymentBulkInput) {
     return unwrap<VendorPayment[]>(apiClient.post(VENDOR_PAYMENT.BULK, {
-      ...input, companyId: normalizePartyId(input.companyId), vendorId: normalizePartyId(input.vendorId),
+      ...input, companyId: normalizePartyId(input.companyId), chequeNo: input.chequeNo.trim(), payments: input.payments.map((payment) => ({ ...payment, vendorId: normalizePartyId(payment.vendorId) })),
     }));
   },
   getAll(filters: VendorPaymentFilters) {

@@ -6,6 +6,7 @@ import { useState } from "react";
 import { system } from "@/theme/system";
 import { ColorModeProvider } from "./color-mode";
 import { Toaster } from "./toaster";
+import { AppThemeProvider } from "@/theme/ThemeContext";
 
 export function Provider({ children }: { children: React.ReactNode }) {
   const [queryClient] = useState(
@@ -24,10 +25,10 @@ export function Provider({ children }: { children: React.ReactNode }) {
   return (
     <QueryClientProvider client={queryClient}>
       <ChakraProvider value={system}>
-        <ColorModeProvider>
+        <AppThemeProvider><ColorModeProvider>
           {children}
           <Toaster />
-        </ColorModeProvider>
+        </ColorModeProvider></AppThemeProvider>
       </ChakraProvider>
     </QueryClientProvider>
   );

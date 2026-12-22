@@ -1,5 +1,5 @@
 "use client";
-import { Fragment, useMemo, useRef, useState } from "react";
+import { useMemo, useRef, useState } from "react";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { z } from "zod";
 import { Box, Button, Dialog, Field, Grid, HStack, Input, Portal, Stack, Table, Text, Textarea } from "@chakra-ui/react";
@@ -137,13 +137,15 @@ export default function PettyCashExpensesPage() {
   const transactions = useQuery({ queryKey: ["pettyCash", range], queryFn: () => pettyCashService.list(range.fromDate, range.toDate), enabled: !invalidDates });
   const selected = types.data?.find((row) => row.expenseTypeId === selectedId);
   const rows = useMemo(() => {
-    if (selectedId === null) return [];
-    const matches = (transactions.data ?? []).filter((row) => selectedId === 0 ? row.expenseTypeId === null : row.expenseTypeId === selectedId);
-    const keys = new Set(matches.map((row) => row.uniqueKey));
-    return (transactions.data ?? []).filter((row) => keys.has(row.uniqueKey));
+    return selectedId === null ? [] : (transactions.data ?? []).filter((row) => selectedId === 0 ? row.expenseTypeId === null : row.expenseTypeId === selectedId);
   }, [transactions.data, selectedId]);
   const unassigned = (transactions.data ?? []).filter((row) => row.expenseTypeId === null);
   const summary = totals(transactions.data ?? []);
+  const summaryExportRows = [
+    ...(types.data ?? []).map((type) => ({ expenseType: type.expenseType, ...totals((transactions.data ?? []).filter((row) => row.expenseTypeId === type.expenseTypeId)) })),
+    ...(unassigned.length ? [{ expenseType: "Unassigned receipts", ...totals(unassigned) }] : []),
+    { expenseType: "Total", ...summary },
+  ].map((row) => ({ expenseType: row.expenseType, payment: money(row.payment), receipt: money(row.receipt), balance: money(row.balance) }));
   const pendingSummary = totals(pending);
   const ledger = useMemo(() => buildPettyCashLedger(rows), [rows]);
   const selectedTotals = totals(rows);
@@ -195,7 +197,7 @@ export default function PettyCashExpensesPage() {
     setEntryOpen(false); save.reset(); setCustomerPickerOpen(true);
   };
   const draftAmount = (value: string) => pettyCashReceiptSchema.safeParse(value).data ?? "0";
-  const draftBalance = pendingSummary.balance + cents(draftAmount(paymentAmount)) - cents(draftAmount(receiptAmount));
+  const draftBalance = selectedTotals.balance + pendingSummary.balance + cents(draftAmount(paymentAmount)) - cents(draftAmount(receiptAmount));
   const confirmBatch = async (customer: CustomerInfoInput) => {
     if (!allowed.add || saving.current || !pending.length || !selectedId || !costId) return;
     saving.current = true;
@@ -205,12 +207,18 @@ export default function PettyCashExpensesPage() {
   return <Stack gap={2}>
     <Grid templateColumns={{ base: "1fr", lg: "minmax(380px, 1.1fr) minmax(0, 2fr)" }} gap={3} alignItems="start">
       <Box minW={0} borderWidth="1px" borderRadius="lg" overflow="hidden" bg="bg.panel">
-        <HStack px={3} py={2} gap={2} justify="space-between">
+        <HStack px={3} py={2} mb={2} bg="brand.subtle" borderBottomWidth="1px" gap={2} justify="space-between" flexWrap="wrap">
           <HStack gap={2}><Box color="brand.fg"><LuClipboardList size={17} /></Box><Text fontWeight="semibold">Expense Transactions</Text></HStack>
-          {expenseAccess.add && <Button size="xs" variant="outline" disabled={!!pending.length || (!!paymentAmount.trim() || !!receiptAmount.trim()) || !!remarks.trim() || save.isPending} onClick={() => { createType.reset(); setCreateTypeOpen(true); }}><LuPlus />Add Type</Button>}
+          <HStack gap={2}>
+            <TableExport title="Expense Transactions" columns={[
+              { key: "expenseType", header: "Expense Type" }, { key: "payment", header: "Payment" },
+              { key: "receipt", header: "Receipt" }, { key: "balance", header: "Balance" },
+            ]} rows={summaryExportRows} pageRows={summaryExportRows} disabled={transactions.isFetching || types.isLoading} />
+            {expenseAccess.add && <Button size="xs" variant="outline" disabled={!!pending.length || (!!paymentAmount.trim() || !!receiptAmount.trim()) || !!remarks.trim() || save.isPending} onClick={() => { createType.reset(); setCreateTypeOpen(true); }}><LuPlus />Add Type</Button>}
+          </HStack>
         </HStack>
         <HStack px={3} pb={2} flexWrap="wrap" align="end" gap={2}>
-          {([['fromDate', 'From'], ['toDate', 'To']] as const).map(([key, label]) => <Field.Root key={key} flex="1" minW="125px" invalid={invalidDates}><Field.Label fontSize="xs">{label}</Field.Label><Input type="date" size="sm" value={range[key]} onChange={(event) => setRange((current) => ({ ...current, [key]: event.target.value }))} /></Field.Root>)}
+          {([['fromDate', 'From'], ['toDate', 'To']] as const).map(([key, label]) => <Field.Root key={key} flex="1" minW="145px" flexDirection="row" alignItems="center" gap={2} invalid={invalidDates}><Field.Label fontSize="xs" mb={0} flexShrink={0}>{label}</Field.Label><Input type="date" size="sm" minW={0} flex="1" value={range[key]} onChange={(event) => setRange((current) => ({ ...current, [key]: event.target.value }))} /></Field.Root>)}
           <Button size="sm" variant="outline" aria-label="Refresh transactions" title="Refresh transactions" loading={transactions.isFetching} disabled={invalidDates} onClick={() => void transactions.refetch()}><LuRefreshCw /></Button>
         </HStack>
         {invalidDates && <Text px={3} pb={2} role="alert" color="fg.error" fontSize="xs">From date must be on or before To date.</Text>}
@@ -218,28 +226,36 @@ export default function PettyCashExpensesPage() {
         {types.isLoading && <Text p={3} role="status">Loading expense types…</Text>}
         {types.error && <Text p={3} role="alert" color="fg.error">{types.error.message}</Text>}
         {!types.isLoading && !types.error && !types.data?.length && <Text p={3} fontSize="sm">Add an Expense Type in Masters first.</Text>}
-        <Box maxH="65vh" overflow="auto"><Table.Root size="sm" tableLayout="auto" width="max-content" minW="100%" css={{ borderCollapse: "separate", borderSpacing: 0 }}><Table.Header position="sticky" top={0} zIndex={2}><Table.Row bg="tableHeaderBg"><Table.ColumnHeader>Expense Type</Table.ColumnHeader><Table.ColumnHeader textAlign="right">Payment</Table.ColumnHeader><Table.ColumnHeader textAlign="right">Receipt</Table.ColumnHeader><Table.ColumnHeader textAlign="right">Balance</Table.ColumnHeader></Table.Row></Table.Header>
-          <Table.Body>{types.data?.filter((row) => String(row.expenseType).toLowerCase().includes(search.toLowerCase())).map((type) => <Table.Row key={type.expenseTypeId} bg={selectedId === type.expenseTypeId ? "brand.subtle" : undefined}>
-            <Table.Cell><Button variant="plain" size="sm" whiteSpace="normal" textAlign="left" color={selectedId === type.expenseTypeId ? "brand.fg" : undefined} disabled={!!pending.length || save.isPending || (!!paymentAmount.trim() || !!receiptAmount.trim()) || !!remarks.trim()} onClick={() => { setSelectedId(type.expenseTypeId!); setEntryOpen(false); setEntryError(""); }}>{type.expenseType}</Button></Table.Cell>
+        <Box maxH="65vh" overflow="auto"><Table.Root size="sm" tableLayout="auto" width="max-content" minW="100%" css={{ borderCollapse: "separate", borderSpacing: 0,
+          "& th, & td": { paddingBlock: "3px", paddingInline: "8px", fontSize: "12px", whiteSpace: "nowrap" },
+          "& th": { background: "brand.solid", color: "brand.contrast", fontSize: "12px", fontWeight: "semibold" },
+          "& td button": { minHeight: "20px", height: "20px", padding: "0", fontSize: "12px", justifyContent: "flex-start", color: "black" },
+        }}><Table.Header position="sticky" top={0} zIndex={2}><Table.Row bg="brand.solid"><Table.ColumnHeader>Expense Type</Table.ColumnHeader><Table.ColumnHeader textAlign="right">Payment</Table.ColumnHeader><Table.ColumnHeader textAlign="right">Receipt</Table.ColumnHeader><Table.ColumnHeader textAlign="right">Balance</Table.ColumnHeader></Table.Row></Table.Header>
+          <Table.Body bg="white" color="black">
+          {types.data?.filter((row) => String(row.expenseType).toLowerCase().includes(search.toLowerCase())).map((type) => <Table.Row key={type.expenseTypeId} bg={selectedId === type.expenseTypeId ? "brand.100" : "white"} _hover={{ bg: "brand.50" }}>
+            <Table.Cell><Button variant="plain" size="xs" whiteSpace="nowrap" textAlign="left" color="black" fontWeight={selectedId === type.expenseTypeId ? "semibold" : "normal"} disabled={!!pending.length || save.isPending || (!!paymentAmount.trim() || !!receiptAmount.trim()) || !!remarks.trim()} onClick={() => { setSelectedId(type.expenseTypeId!); setEntryOpen(false); setEntryError(""); }}>{type.expenseType}</Button></Table.Cell>
             {(["payment", "receipt", "balance"] as const).map((key) => <Table.Cell key={key} textAlign="right" whiteSpace="nowrap">{money(totals((transactions.data ?? []).filter((row) => row.expenseTypeId === type.expenseTypeId))[key])}</Table.Cell>)}
           </Table.Row>)}
-          {!!unassigned.length && <Table.Row bg={selectedId === 0 ? "brand.subtle" : undefined}>
+          {!!unassigned.length && <Table.Row bg={selectedId === 0 ? "brand.100" : "white"}>
             <Table.Cell><Button variant="plain" size="sm" disabled={!!pending.length || (!!paymentAmount.trim() || !!receiptAmount.trim()) || !!remarks.trim() || save.isPending} onClick={() => { setSelectedId(0); setEntryOpen(false); setEntryError(""); }}>Unassigned receipts</Button></Table.Cell>
             {(["payment", "receipt", "balance"] as const).map((key) => <Table.Cell key={key} textAlign="right" whiteSpace="nowrap">{money(totals(unassigned)[key])}</Table.Cell>)}
           </Table.Row>}
           </Table.Body>
-          <Table.Footer><Table.Row fontWeight="bold"><Table.Cell>Total</Table.Cell>{(["payment", "receipt", "balance"] as const).map((key) => <Table.Cell key={key} textAlign="right" whiteSpace="nowrap">{money(summary[key])}</Table.Cell>)}</Table.Row></Table.Footer>
+          <Table.Footer bg="brand.50" color="black"><Table.Row fontWeight="bold"><Table.Cell>Total</Table.Cell>{(["payment", "receipt", "balance"] as const).map((key) => <Table.Cell key={key} textAlign="right" whiteSpace="nowrap">{money(summary[key])}</Table.Cell>)}</Table.Row></Table.Footer>
         </Table.Root></Box>
       </Box>
       <Box minW={0} borderWidth="1px" borderRadius="lg" overflow="hidden" bg="bg.panel">
-        <HStack px={3} py={2} bg="tableHeaderBg" justify="space-between" flexWrap="wrap">
-          <HStack gap={2}><Box color="brand.fg"><LuWallet size={17} /></Box><Text fontWeight="semibold">Cash Expenses {selected ? `(${selected.expenseType})` : selectedId === 0 ? "(Unassigned receipts)" : "(select an expense type)"}</Text></HStack>
+        <HStack px={3} py={2} bg="brand.subtle" borderBottomWidth="1px" justify="space-between" flexWrap="wrap">
+          <HStack gap={2}><Box color="brand.fg"><LuWallet size={17} /></Box><Text fontWeight="semibold">Cash Expenses {selected ? `(${selected.expenseType})` : selectedId === 0 ? "(Unassigned receipts)" : "(Select an expense type)"}</Text></HStack>
           <HStack>
-            <TableExport title="Cash Expenses" columns={[
-              { key: "billNo", header: "Bill No." }, { key: "rowSign", header: "Row Sign" }, { key: "uniqueKey", header: "Unique Key" }, { key: "customerName", header: "Customer", exportValue: (row) => row.customer?.customerName ?? "" }, { key: "billDate", header: "Date" },
+            <TableExport title={`${selected?.expenseType ?? (selectedId === 0 ? "Unassigned receipts" : "All expense types")} - Cash Expenses`} columns={[
+              { key: "billNo", header: "Bill No." }, { key: "index", header: "S.No" },
               { key: "payment", header: "Payments" }, { key: "receipt", header: "Receipts" },
-              { key: "balance", header: "Balance" }, { key: "remarks", header: "Remarks" },
-            ]} rows={ledger} pageRows={ledger} disabled={transactions.isFetching} />
+              { key: "balance", header: "Balance" }, { key: "remarks", header: "Remarks", exportValue: (row) => row.billStatus === "Y" ? "Cancelled" : row.remarks || "-" },
+              { key: "uniqueKey", header: "Unique Key" }, { key: "rowSign", header: "Row Sign" }, { key: "billDate", header: "Date" },
+              { key: "expenseType", header: "Expense Type", exportValue: (row) => row.expenseType ?? types.data?.find((type) => type.expenseTypeId === row.expenseTypeId)?.expenseType ?? "Unassigned" },
+              { key: "customerName", header: "Customer", exportValue: (row) => row.customer?.customerName ?? "" },
+            ]} rows={ledger} pageRows={ledger} disabled={selectedId === null || transactions.isFetching} />
             {allowed.add && <Button size="sm" disabled={!selected || save.isPending} onClick={() => { if (entryOpen) { add(); return; } setEntryOpen(true); setEntryError(""); }}><LuPlus />Add New</Button>}
             {/* Keeps focus in the entry row on press so the click saves it in one step. */}
             {allowed.add && (entryOpen || !!pending.length) && <Button size="sm" colorPalette="green" title="Save all unsaved entries" loading={save.isPending} onMouseDown={(event) => event.preventDefault()} onClick={saveEntry}><LuSave />Save</Button>}
@@ -251,30 +267,28 @@ export default function PettyCashExpensesPage() {
           css={{
             // Separate borders stay attached to the sticky header while rows scroll.
             borderCollapse: "separate", borderSpacing: 0,
-            "& th, & td": { borderInlineEndWidth: "1px", borderBottomWidth: "1px", borderColor: "border", whiteSpace: "nowrap", paddingBlock: "4px", fontSize: "13px" },
-            "& th": { fontSize: "12px", fontWeight: "semibold", paddingBlock: "6px" },
+            "& th, & td": { borderInlineEndWidth: "1px", borderBottomWidth: "1px", borderColor: "border", whiteSpace: "nowrap", paddingBlock: "4px", fontSize: "12px" },
+            "& th": { background: "brand.solid", color: "brand.contrast", fontSize: "12px", fontWeight: "semibold", paddingBlock: "6px" },
             // Every column shrinks to its content; Remarks takes whatever is left and wraps.
             "& th:not(:nth-child(6))": { width: "1px" },
             "& td:nth-child(6)": { whiteSpace: "pre-wrap", overflowWrap: "anywhere" },
             "& th:last-child, & td:last-child": { borderInlineEndWidth: "0" },
             // Create and edit boxes: square-cornered, solid outline.
-            "& td input, & td textarea": { borderRadius: "4px", borderWidth: "1px", borderColor: "brand.fg", background: "bg.panel", boxShadow: "none", fontSize: "13px", paddingInline: "6px" },
+            "& td input, & td textarea": { borderRadius: "4px", borderWidth: "1px", borderColor: "brand.fg", background: "bg.panel", boxShadow: "none", fontSize: "12px", paddingInline: "6px" },
             "& td input": { height: "28px", minHeight: "28px", width: "auto", minWidth: "100%", fieldSizing: "content" },
             "& td:nth-child(6) input": { width: "100%", minWidth: "0" },
             "& td input:focus, & td textarea:focus": { borderColor: "brand.fg", outline: "1px solid", outlineColor: "brand.fg", outlineOffset: "0" },
             "& td input[aria-invalid=true], & td textarea[aria-invalid=true]": { borderColor: "border.error", outlineColor: "border.error" },
             "& td button, & td a": { width: "24px", minWidth: "24px", height: "24px", paddingInline: "0", flexShrink: 0 },
           }}>
-          <Table.Header position="sticky" top={0} zIndex={2}><Table.Row bg="tableHeaderBg">
-            <Table.ColumnHeader>Bill No.</Table.ColumnHeader><Table.ColumnHeader>Date</Table.ColumnHeader>
+          <Table.Header position="sticky" top={0} zIndex={2}><Table.Row bg="brand.solid">
+            <Table.ColumnHeader>S.No</Table.ColumnHeader><Table.ColumnHeader>Date</Table.ColumnHeader>
             <Table.ColumnHeader textAlign="right">Payments</Table.ColumnHeader><Table.ColumnHeader textAlign="right">Receipts</Table.ColumnHeader>
             <Table.ColumnHeader textAlign="right">Balance</Table.ColumnHeader><Table.ColumnHeader>Remarks</Table.ColumnHeader>
           </Table.Row></Table.Header>
           <Table.Body>
-            {ledger.map((row, index) => <Fragment key={row.sno}>
-              {(index === 0 || ledger[index - 1].uniqueKey !== row.uniqueKey) && <Table.Row bg="brand.subtle"><Table.Cell colSpan={6}><HStack gap={3} flexWrap="wrap"><Text fontSize="sm" fontWeight="bold" color="brand.fg">{row.uniqueKey}</Text>{row.customer && <Text fontSize="xs">{row.customer.customerName}{row.customer.mobileNo ? ` | ${row.customer.mobileNo}` : ""}</Text>}</HStack></Table.Cell></Table.Row>}
-              <Table.Row bg={row.billStatus === "Y" ? "red.subtle" : undefined}>
-              <Table.Cell><HStack gap={1} whiteSpace="nowrap" flexWrap="nowrap"><Text minW="24px" flex="1">{row.billNo}</Text>
+            {ledger.map((row) => <Table.Row key={row.sno} bg={row.billStatus === "Y" ? "red.subtle" : undefined}>
+              <Table.Cell><HStack gap={1} whiteSpace="nowrap" flexWrap="nowrap"><Text minW="24px" flex="1" title={`Bill ${row.billNo} | ${row.rowSign}`}>{row.index}</Text>
                 {row.billStatus !== "Y" && allowed.edit && <BillCopyUpload row={row} disabled={update.isPending || uploadBillCopy.isPending} onUpload={(file) => uploadBillCopy.mutateAsync({ row, file })} />}
                 {row.billStatus !== "Y" && allowed.edit && <Button size="xs" variant="ghost" colorPalette="red" aria-label={`Cancel bill ${row.billNo}`} title="Cancel transaction" disabled={cancel.isPending} onClick={() => { cancel.reset(); setCancelRemarks(""); setCancelTarget(row); }}><LuBan /></Button>}
                 {row.billStatus === "Y" && <Box color="fg.error" title={`Cancelled${row.cancelRemarks ? `: ${row.cancelRemarks}` : ""}`} aria-label="Cancelled transaction"><LuBan /></Box>}
@@ -285,18 +299,12 @@ export default function PettyCashExpensesPage() {
               <Table.Cell textAlign="right">{row.balance}</Table.Cell>
               <ExpenseCell row={row} field="remarks" display={row.billStatus === "Y" ? "Cancelled" : row.remarks || "-"} editable={allowed.edit && row.billStatus !== "Y"} busy={update.isPending || uploadBillCopy.isPending} onSave={(row, input) => update.mutateAsync({ row, input })} />
             </Table.Row>
-            {(index === ledger.length - 1 || ledger[index + 1].uniqueKey !== row.uniqueKey) && <Table.Row bg="bg.subtle" fontWeight="bold">
-              <Table.Cell colSpan={2}>Total</Table.Cell>
-              <Table.Cell textAlign="right">{money(totals(rows.filter((item) => item.uniqueKey === row.uniqueKey)).payment)}</Table.Cell>
-              <Table.Cell textAlign="right">{money(totals(rows.filter((item) => item.uniqueKey === row.uniqueKey)).receipt)}</Table.Cell>
-              <Table.Cell textAlign="right">{row.balance}</Table.Cell><Table.Cell />
-            </Table.Row>}
-            </Fragment>)}
+            )}
             {pending.map((row, index) => <Table.Row key={`pending-${row.id}`} bg="brand.subtle">
               <Table.Cell><HStack gap={1}><Text minW="24px" flex="1">{ledger.length + index + 1}</Text>{row.billCopy && <Box display="flex" justifyContent="center" color="brand.fg" role="img" aria-label={`Attached: ${row.billCopy.name}`} title={row.billCopy.name}><LuPaperclip /></Box>}<Button size="xs" variant="ghost" colorPalette="red" aria-label={`Remove unsaved entry ${index + 1}`} disabled={save.isPending} onClick={() => setPending((items) => items.filter((item) => item.id !== row.id))}><LuTrash2 /></Button></HStack></Table.Cell><Table.Cell whiteSpace="nowrap">{row.billDate}</Table.Cell>
               <Table.Cell textAlign="right">{money(cents(row.paymentAmount))}</Table.Cell>
               <Table.Cell textAlign="right">{money(cents(row.receiptAmount))}</Table.Cell>
-              <Table.Cell textAlign="right">{money(totals(pending.slice(0, index + 1)).balance)}</Table.Cell>
+              <Table.Cell textAlign="right">{money(selectedTotals.balance + totals(pending.slice(0, index + 1)).balance)}</Table.Cell>
               <Table.Cell>{row.remarks || "-"}</Table.Cell>
             </Table.Row>)}
             {allowed.add && entryOpen && <Table.Row bg="brand.subtle" onBlur={(event) => {

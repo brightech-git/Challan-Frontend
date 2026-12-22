@@ -8,7 +8,7 @@ import { getCurrentPage } from "./nav-items";
 /** Title banner shown above every dashboard page, driven by nav-items.ts. */
 export function PageHeader({ actionsRef }: { actionsRef: Ref<HTMLDivElement> }) {
   const page = getCurrentPage(usePathname());
-  if (!page) return null;
+  if (!page || page.menuId === "PETTY_CASH_EXPENSES") return null;
 
   const { label, description, icon: Icon } = page;
 

@@ -13,6 +13,7 @@ import {
   LuLandmark,
   LuLayoutDashboard,
   LuListTree,
+  LuPalette,
   LuPrinter,
   LuReceipt,
   LuShield,
@@ -51,13 +52,28 @@ export const dashboardLink: NavItem = {
   icon: LuLayoutDashboard,
   description: "An overview of your records.",
 };
+export const themeSetupLink: NavItem = {
+  label: "Theme Setup",
+  href: "/dashboard/theme-setup",
+  icon: LuPalette,
+  description:
+    "Choose your colours and light or dark appearance. Changes are saved in this browser.",
+};
 
 export const navCategories: Record<string, NavCategory> = {
   administration: {
     label: "Administration",
     icon: LuUserCog,
     items: [
-      { label: "Company Details", href: "/dashboard/company-details", menuId: "COMPANY_DETAILS", actions: ["view", "add", "edit", "del", "excel", "print"], icon: LuBuilding2, description: "Manage company details, addresses, tax information and logos." },
+      {
+        label: "Company Details",
+        href: "/dashboard/company-details",
+        menuId: "COMPANY_DETAILS",
+        actions: ["view", "add", "edit", "del", "excel", "print"],
+        icon: LuBuilding2,
+        description:
+          "Manage company details, addresses, tax information and logos.",
+      },
       {
         label: "User Master",
         href: "/dashboard/users",
@@ -82,7 +98,8 @@ export const navCategories: Record<string, NavCategory> = {
         menuId: "ROLE_PERMISSIONS",
         actions: ["view", "edit"],
         icon: LuShieldCheck,
-        description: "Choose what each role can open and do. Changes apply at the next sign-in.",
+        description:
+          "Choose what each role can open and do. Changes apply at the next sign-in.",
       },
       {
         label: "User Roles",
@@ -91,7 +108,8 @@ export const navCategories: Record<string, NavCategory> = {
         menuId: "USER_ROLES",
         actions: ["view", "edit", "excel", "print"],
         icon: LuUserCog,
-        description: "Give each user a role. Changes apply at their next sign-in.",
+        description:
+          "Give each user a role. Changes apply at their next sign-in.",
       },
       {
         label: "Menu Master",
@@ -100,7 +118,8 @@ export const navCategories: Record<string, NavCategory> = {
         menuId: "MENU_MASTER",
         actions: ["view", "add", "edit", "del", "excel", "print"],
         icon: LuListTree,
-        description: "Arrange pages into modules and sub-modules, for the sidebar and Role Permissions.",
+        description:
+          "Arrange pages into modules and sub-modules, for the sidebar and Role Permissions.",
       },
     ],
   },
@@ -108,9 +127,31 @@ export const navCategories: Record<string, NavCategory> = {
     label: "Masters",
     icon: LuFolders,
     items: [
-      { label: "Customer Info", href: "/dashboard/customer-info", menuId: "CUSTOMER_INFO", actions: ["view", "edit", "excel", "print"], icon: LuUsers, description: "Manage customers linked to Petty Cash transactions." },
-      { label: "Cost Center", href: "/dashboard/cost-center", menuId: "COST_CENTER", actions: ["view", "add", "edit", "del", "excel", "print"], icon: LuBuilding2, description: "Manage cost centers and their address and connection details." },
-      { label: "Expense Types", href: "/dashboard/expense-types", menuId: "EXPENSE_TYPES", actions: ["view", "add", "edit", "del", "excel", "print"], icon: LuTags, description: "Manage expense types for the signed-in user." },
+      {
+        label: "Customer Info",
+        href: "/dashboard/customer-info",
+        menuId: "CUSTOMER_INFO",
+        actions: ["view", "edit", "excel", "print"],
+        icon: LuUsers,
+        description: "Manage customers linked to Petty Cash transactions.",
+      },
+      {
+        label: "Cost Center",
+        href: "/dashboard/cost-center",
+        menuId: "COST_CENTER",
+        actions: ["view", "add", "edit", "del", "excel", "print"],
+        icon: LuBuilding2,
+        description:
+          "Manage cost centers and their address and connection details.",
+      },
+      {
+        label: "Expense Types",
+        href: "/dashboard/expense-types",
+        menuId: "EXPENSE_TYPES",
+        actions: ["view", "add", "edit", "del", "excel", "print"],
+        icon: LuTags,
+        description: "Manage expense types for the signed-in user.",
+      },
       {
         label: "Company Master",
         href: "/dashboard/company",
@@ -141,7 +182,8 @@ export const navCategories: Record<string, NavCategory> = {
         menuId: "COPY_LABELS",
         actions: ["view", "add", "edit", "del", "excel", "print"],
         icon: LuTags,
-        description: "Set the copy labels printed on challans. Saved in this browser.",
+        description:
+          "Set the copy labels printed on challans. Saved in this browser.",
       },
       {
         label: "Company Account Details",
@@ -161,22 +203,28 @@ export const navCategories: Record<string, NavCategory> = {
         icon: LuWallet,
         description: "Bank accounts that vendors are paid into.",
       },
-      {
-        label: "Vendor Payment Details",
-        href: "/dashboard/vendor-payments",
-        group: "Account Masters",
-        menuId: "VENDOR_PAYMENTS",
-        actions: ["view", "add", "edit", "del", "excel", "print"],
-        icon: LuBanknote,
-        description: "Record payments made to vendors.",
-      },
     ],
   },
   transactions: {
     label: "Transactions",
     icon: LuClipboardList,
     items: [
-      { label: "Petty Cash Expenses", href: "/dashboard/petty-cash-expenses", menuId: "PETTY_CASH_EXPENSES", actions: ["view", "add", "edit", "del", "excel", "print"], icon: LuWallet, description: "Record multiple cash expenses against an expense type." },
+      {
+        label: "Vendor Payment Details",
+        href: "/dashboard/vendor-payments",
+        menuId: "VENDOR_PAYMENTS",
+        actions: ["view", "add", "edit", "del", "excel", "print"],
+        icon: LuBanknote,
+        description: "Record payments made to vendors.",
+      },
+      {
+        label: "Petty Cash Expenses",
+        href: "/dashboard/petty-cash-expenses",
+        menuId: "PETTY_CASH_EXPENSES",
+        actions: ["view", "add", "edit", "del", "excel", "print"],
+        icon: LuWallet,
+        description: "Record multiple cash expenses against an expense type.",
+      },
       {
         label: "Transaction Entries",
         href: "/dashboard/tranwt",
@@ -197,7 +245,8 @@ export const navCategories: Record<string, NavCategory> = {
         menuId: "RECEIPT_GENERATION",
         actions: ["view", "edit", "print"],
         icon: LuPrinter,
-        description: "Delivery Challan, Authorization Letter, Company Form and Job Work Issue.",
+        description:
+          "Delivery Challan, Authorization Letter, Company Form and Job Work Issue.",
       },
     ],
   },
@@ -241,7 +290,8 @@ export const navCategories: Record<string, NavCategory> = {
         menuId: "VENDOR_TRANSACTION_REPORT",
         actions: ["view", "excel", "print"],
         icon: LuBanknote,
-        description: "Review vendor payments and linked company and vendor bank accounts.",
+        description:
+          "Review vendor payments and linked company and vendor bank accounts.",
       },
     ],
   },
@@ -249,6 +299,7 @@ export const navCategories: Record<string, NavCategory> = {
 
 const pages: NavItem[] = [
   dashboardLink,
+  themeSetupLink,
   ...Object.values(navCategories).flatMap(({ items }) => items),
 ];
 

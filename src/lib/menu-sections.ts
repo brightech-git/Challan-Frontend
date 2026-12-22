@@ -111,6 +111,24 @@ export function buildMenuSections(
     group.items.unshift(companyDetails);
   }
 
+  // Keep previously saved menus consistent with the transaction navigation.
+  const vendorPayments = sections.flatMap(({ groups }) => groups.flatMap(({ items }) => items))
+    .find(({ menuId }) => menuId === "VENDOR_PAYMENTS");
+  const transactions = sections.find(({ key }) => key === nameKey(navCategories.transactions.label));
+  if (vendorPayments && transactions) {
+    for (const section of sections) {
+      for (const group of section.groups) {
+        group.items = group.items.filter(({ menuId }) => menuId !== "VENDOR_PAYMENTS");
+      }
+    }
+    let group = transactions.groups.find(({ label }) => label === null);
+    if (!group) {
+      group = { label: null, items: [] };
+      transactions.groups.unshift(group);
+    }
+    group.items.unshift(vendorPayments);
+  }
+
   return filterSections(sections, () => true);
 }
 

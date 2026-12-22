@@ -1,9 +1,6 @@
 /**
- * Brand color scales, matched to the Saving Scheme app's default
- * "Ocean command" preset so both products share one look:
- *   primary (brand)  #2f67ff
- *   accent tint      #eaf1ff  (brand.100)
- *   deep navy        #0d1730  (brand.950)
+ * App brand scale with #1E3A8A as the requested primary colour.
+ * Lighter and darker steps support highlights, hover states and dark mode.
  *
  * Both scales anchor the base hex at the 600 step (Chakra's own
  * convention). `brand` also replaces Chakra's built-in "blue" in
@@ -13,17 +10,17 @@
  * oklch() or color-mix().
  */
 export const brandColors = {
-  50: { value: "#f5f8ff" },
-  100: { value: "#eaf1ff" },
-  200: { value: "#d0deff" },
-  300: { value: "#a6c0ff" },
-  400: { value: "#6594fa" },
-  500: { value: "#4a7dff" },
-  600: { value: "#2f67ff" }, // primary
-  700: { value: "#1f52e0" },
-  800: { value: "#1c44b5" },
-  900: { value: "#1a3272" },
-  950: { value: "#0d1730" },
+  50: { value: "#f2f5fc" },
+  100: { value: "#e5ebf8" },
+  200: { value: "#c8d4ee" },
+  300: { value: "#a4b7e2" },
+  400: { value: "#7892cc" },
+  500: { value: "#4f6bb5" },
+  600: { value: "#1E3A8A" }, // primary
+  700: { value: "#1a3278" },
+  800: { value: "#162a65" },
+  900: { value: "#11204d" },
+  950: { value: "#0b1533" },
 };
 
 export const secondaryColors = {

@@ -63,7 +63,9 @@ Module._load = function (name, parent, isMain) {
   assert.equal(pettyCashTotals(groupedRows).balance, BigInt(106000));
   assert.equal(pettyCashTotals([{ ...sample[0], billStatus: "Y" }]).balance, BigInt(0));
   const moreRows = [...sample, { ...sample[0], sno: 100, uniqueKey: "SFJ270002", rowSign: "SFJ270002-1", paymentAmount: "1.10", receiptAmount: "0.10" }];
-  assert.equal(buildPettyCashLedger(moreRows).at(-1).balance, "1.00");
+  assert.equal(buildPettyCashLedger(moreRows).at(-1).balance, "1,061.00");
+  assert.deepEqual(buildPettyCashLedger(moreRows).map((row) => row.index), [1, 2, 3, 4]);
+  assert.equal(buildPettyCashLedger([...moreRows, { ...sample[0], sno: 101, billNo: "0002", rowSign: "SFJ270002-2", billStatus: "Y" }]).at(-1).balance, "1,061.00");
   listedRows = [];
   await pettyCashService.createBulk({ uniqueKey: null, costId: "SFJ", items: [{ ...validEntry, expenseTypeId: 1 }] });
   assert.equal(calls.at(-1).url, "/expensesTran/bulk");
@@ -71,6 +73,17 @@ Module._load = function (name, parent, isMain) {
   assert.equal(calls.at(-1).body.items[0].receiptAmount, "300.00");
   assert.equal("amount" in calls.at(-1).body.items[0], false);
   assert.equal("paymentType" in calls.at(-1).body.items[0], false);
+  await pettyCashService.createBulk({ uniqueKey: null, costId: "SFJ", items: [
+    { ...validEntry, expenseTypeId: 1 },
+    { ...validEntry, expenseTypeId: 1, billCopy: new Blob(["bill image"], { type: "image/png" }) },
+  ] });
+  assert.ok(calls.at(-1).body instanceof FormData);
+  assert.equal(calls.at(-1).body.has("billCopy1"), false);
+  assert.equal(calls.at(-1).body.get("billCopy2").type, "image/png");
+  const uploadedBatch = JSON.parse(calls.at(-1).body.get("expenses"));
+  assert.equal(uploadedBatch.items[1].paymentAmount, "500.00");
+  assert.equal(uploadedBatch.items[1].receiptAmount, "300.00");
+  assert.equal("billCopy" in uploadedBatch.items[1], false);
   const input = { ...validEntry, costId: "SFJ", expenseTypeId: 1 };
   await pettyCashService.update(sample[1], input);
   assert.equal(calls.at(-1).method, "put");

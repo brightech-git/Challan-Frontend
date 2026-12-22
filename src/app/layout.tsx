@@ -3,6 +3,7 @@ import { Inter } from "next/font/google";
 import { Provider } from "@/components/ui/provider";
 import { InlineScript } from "@/components/ui/inline-script";
 import { THEME_INIT_SCRIPT } from "@/lib/theme-storage";
+import { APPEARANCE_INIT_SCRIPT } from "@/lib/appearance-storage";
 import "./globals.css";
 
 // Self-hosted at build time; supplies the app-wide Chakra and Tailwind font.
@@ -32,7 +33,7 @@ export default function RootLayout({ children }: LayoutProps<"/">) {
         {/* Sets the light/dark class on <html> before first paint, so
             there's no flash of the wrong theme. See
             components/ui/color-mode.tsx and lib/theme-storage.ts. */}
-        <InlineScript html={THEME_INIT_SCRIPT} />
+        <InlineScript html={`${THEME_INIT_SCRIPT};${APPEARANCE_INIT_SCRIPT}`} />
       </head>
       <body className="min-h-full flex flex-col">
         <Provider>{children}</Provider>

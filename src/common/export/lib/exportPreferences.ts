@@ -1,5 +1,6 @@
 import { sanitizeExportStyle } from "./exportRowStyles";
 import { EXPORT_FORMATS, type ExportAppearance, type ExportFormat, type ExportRowStyle } from "../types/exportTypes";
+import type { CancelledRecords } from "./exportRecords";
 
 export const DEFAULT_EXPORT_APPEARANCE: ExportAppearance = {
   companyHeader: true, printDateTime: true, printUser: true, pageNumbers: true,
@@ -17,6 +18,7 @@ export interface ExportPreferences {
   titleOverride?: string;
   format?: ExportFormat;
   columnStyles?: Record<string, ExportRowStyle>;
+  cancelledRecords?: CancelledRecords;
 }
 export function exportPreferenceKey(report: string, userId: number, companyId: string, costId: string) {
   return `erp.export.v1:${[userId, companyId, costId, report].map((value) => encodeURIComponent(String(value))).join("/")}`;
@@ -32,6 +34,7 @@ export function readExportPreferences(storage: Pick<Storage, "getItem">, key: st
     if (Array.isArray(saved.columns) && saved.columns.every((column) => typeof column === "string")) result.columns = saved.columns;
     if (saved.orientation === "portrait" || saved.orientation === "landscape") result.orientation = saved.orientation;
     if (["results", "page", "selected", "all"].includes(String(saved.scope))) result.scope = saved.scope as ExportScope;
+    if (saved.cancelledRecords === "include" || saved.cancelledRecords === "exclude") result.cancelledRecords = saved.cancelledRecords;
     if (typeof saved.fileName === "string" && saved.fileName.length <= 120) result.fileName = saved.fileName;
     if (typeof saved.titleOverride === "string" && saved.titleOverride.length <= 500) result.titleOverride = saved.titleOverride;
     if (saved.columnStyles && typeof saved.columnStyles === "object" && !Array.isArray(saved.columnStyles)) {

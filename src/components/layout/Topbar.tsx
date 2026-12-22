@@ -6,13 +6,14 @@ import { financeMasterService } from "@/services/financeMasterService";
 import { companyDetailsService } from "@/services/companyDetailsService";
 import { loginCostCenters } from "@/lib/loginCostCenters";
 import { setStoredUser } from "@/lib/auth-storage";
-import { Avatar, Box, Flex, HStack, Image, Menu, Portal, Text, chakra } from "@chakra-ui/react";
+import { Avatar, Box, Flex, HStack, IconButton, Image, Menu, Portal, Text, chakra } from "@chakra-ui/react";
 import NextLink from "next/link";
-import { LuChevronDown, LuLogOut } from "react-icons/lu";
+import { LuChevronDown, LuLogOut, LuPalette } from "react-icons/lu";
 import { ColorModeButton } from "@/components/ui/color-mode";
 import { useAuth } from "@/hooks";
 import { MobileNav } from "./MobileNav";
 import { TOPBAR_HEIGHT } from "./Sidebar";
+import { themeSetupLink } from "./nav-items";
 
 export function Topbar() {
   const { user, logout } = useAuth();
@@ -76,6 +77,7 @@ export function Topbar() {
         </Menu.Content></Menu.Positioner></Portal>
         </Menu.Root>}
         <ColorModeButton />
+        <IconButton asChild size="sm" variant="ghost" aria-label="Open theme setup" title="Theme Setup"><NextLink href={themeSetupLink.href}><LuPalette /></NextLink></IconButton>
         <Menu.Root positioning={{ placement: "bottom-end" }}>
           <Menu.Trigger asChild>
             <chakra.button

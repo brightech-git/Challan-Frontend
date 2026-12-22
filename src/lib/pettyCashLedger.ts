@@ -12,13 +12,11 @@ export function pettyCashTotals(rows: { paymentAmount: string | number; receiptA
   return { payment, receipt, balance: payment - receipt };
 }
 export function buildPettyCashLedger(rows: PettyCashRow[]) {
-  let balance = BigInt(0), previousKey: string | undefined;
+  let balance = BigInt(0);
   const result = [];
-  const ordered = [...rows].sort((a, b) => a.uniqueKey.localeCompare(b.uniqueKey, "en", { numeric: true })
-    || String(a.billNo).localeCompare(String(b.billNo), "en", { numeric: true })
+  const ordered = [...rows].sort((a, b) => String(a.billNo).localeCompare(String(b.billNo), "en", { numeric: true })
     || a.rowSign.localeCompare(b.rowSign, "en", { numeric: true }) || a.sno - b.sno);
   for (const [index, row] of ordered.entries()) {
-    if (previousKey !== row.uniqueKey) { balance = BigInt(0); previousKey = row.uniqueKey; }
     const receipt = pettyCashCents(row.receiptAmount), payment = pettyCashCents(row.paymentAmount);
     if (row.billStatus !== "Y") balance += payment - receipt;
     result.push({ ...row, index: index + 1, receipt: pettyCashMoney(receipt), payment: pettyCashMoney(payment), balance: pettyCashMoney(balance) });

@@ -30,7 +30,7 @@ export const pettyCashService = {
       : [entry]);
   },
   createBulk: (input: PettyCashBulk) => {
-    const payload = { ...input, items: input.items.map(({ billCopy: _file, ...item }) => item) };
+    const payload = { ...input, items: input.items.map(({ billDate, paymentAmount, receiptAmount, expenseTypeId, remarks }) => ({ billDate, paymentAmount, receiptAmount, expenseTypeId, remarks })) };
     if (!input.items.some((item) => item.billCopy)) return unwrap<{ uniqueKey: string }>(apiClient.post(PETTY_CASH.BULK, payload));
     const body = new FormData();
     body.append("expenses", JSON.stringify(payload));

@@ -12,6 +12,7 @@ import { htmlDocument } from "@/common/export/lib/exportSerializers";
 import { DEFAULT_EXPORT_APPEARANCE, readExportPreferences, writeExportPreferences } from "@/common/export/lib/exportPreferences";
 import { EXPORT_FORMATS, type ExportAppearance, type ExportData, type ExportFormat, type ExportValue } from "@/common/export/types/exportTypes";
 import { parseExportRowNumbers } from "@/common/export/lib/exportRowStyles";
+import { filterExportRecords, hasCancellationFields, isCancelledRecord, type CancelledRecords } from "@/common/export/lib/exportRecords";
 
 function textValue(value: ReactNode): string {
   if (value == null || typeof value === "boolean") return "";
@@ -33,6 +34,7 @@ export function TableExport<T>({ title, columns, rows, pageRows, disabled }: {
   const [more, setMore] = useState(false);
   const [chosen, setChosen] = useState(columns.map((col) => col.key));
   const [scope, setScope] = useState("results");
+  const [cancelledRecords, setCancelledRecords] = useState<CancelledRecords>("include");
   const [selected, setSelected] = useState<number[]>([]);
   const [reportTitle, setReportTitle] = useState(title);
   const [fileName, setFileName] = useState(title);
@@ -51,7 +53,12 @@ export function TableExport<T>({ title, columns, rows, pageRows, disabled }: {
   const key = `challan.export:${user?.userId}:${path}:${title}`;
   const available = EXPORT_FORMATS.filter((item) => item.id === "print" || item.id === "pdf" ? canPrint : canExport);
   const activeColumns = columns.filter((col) => chosen.includes(col.key));
-  const exportRows = scope === "page" ? pageRows : scope === "selected" ? rows.filter((_, index) => selected.includes(index)) : rows;
+  const canFilterCancellation = hasCancellationFields(rows);
+  const cancellationPolicy = canFilterCancellation ? cancelledRecords : "include";
+  const resultRows = filterExportRecords(rows, cancellationPolicy);
+  const currentPageRows = filterExportRecords(pageRows, cancellationPolicy);
+  const selectedRows = filterExportRecords(rows.filter((_, index) => selected.includes(index)), cancellationPolicy);
+  const exportRows = scope === "page" ? currentPageRows : scope === "selected" ? selectedRows : resultRows;
   const makeData = (records: T[]): ExportData => ({
     title: reportTitle, appearance,
     rowStyles: (() => { try { return Object.fromEntries(parseExportRowNumbers(styleRows, exportRows.length).filter((index) => index < records.length).map((index) => [index, { bold, color, background }])); } catch { return {}; } })(),
@@ -72,6 +79,7 @@ export function TableExport<T>({ title, columns, rows, pageRows, disabled }: {
     setOrientation(saved.orientation ?? "landscape"); setAppearance(saved.appearance ?? { ...DEFAULT_EXPORT_APPEARANCE, companyHeader: false, showTotals: false });
     setReportTitle(saved.titleOverride ?? title); setFileName(saved.fileName ?? title); setRemember(saved.remember ?? true);
     setFormat(available.find((item) => item.id === saved.format)?.id ?? available[0].id);
+    setCancelledRecords(saved.cancelledRecords ?? "include");
     setSelected([]); setStyleRows(""); setStyleColumn(""); setScope(saved.scope === "page" ? "page" : "results"); setError(""); setMore(false); setOpen(true);
   };
   const run = async (kind: ExportFormat = format) => {
@@ -81,7 +89,7 @@ export function TableExport<T>({ title, columns, rows, pageRows, disabled }: {
     try {
       if (!reportTitle.trim() || !fileName.trim()) throw new Error("Enter a report title and file name.");
       if (styleRows.trim()) parseExportRowNumbers(styleRows, exportRows.length);
-      try { writeExportPreferences(window.localStorage, key, { remember, columns: chosen, appearance, orientation, scope: scope as "page" | "selected" | "results", fileName, titleOverride: reportTitle, format: kind }); } catch { /* Export still works without browser storage. */ }
+      try { writeExportPreferences(window.localStorage, key, { remember, columns: chosen, appearance, orientation, scope: scope as "page" | "selected" | "results", fileName, titleOverride: reportTitle, format: kind, cancelledRecords }); } catch { /* Export still works without browser storage. */ }
       await exportDocument(makeData(exportRows), kind, { fileName, orientation });
       if (kind === "copy") setError("Copied to clipboard.");
     } catch (cause) { setError(cause instanceof Error ? cause.message : "Export failed."); }
@@ -102,10 +110,13 @@ export function TableExport<T>({ title, columns, rows, pageRows, disabled }: {
             <Stack gap={4} asChild><fieldset disabled={busy} style={{ border: 0, minWidth: 0 }}>
               {more && <Box><Text fontSize="xs" fontWeight="medium" mb={2}>Format</Text><Grid templateColumns="repeat(2, minmax(0, 1fr))" gap={1} maxH="190px" overflowY="auto">{available.map((item) => <Button key={item.id} variant="outline" height="auto" py={2} px={2} justifyContent="flex-start" textAlign="left" borderColor={format === item.id ? "brand.solid" : "transparent"} bg={format === item.id ? "blue.subtle" : undefined} onClick={() => setFormat(item.id)}><LuFileText /><Box minW={0}><Text fontSize="xs" fontWeight="semibold">{item.label}</Text><Text fontSize="10px" color="fg.muted" whiteSpace="normal">{item.detail}</Text></Box></Button>)}</Grid></Box>}
               <Field.Root><Field.Label>Report title</Field.Label><Input value={reportTitle} onChange={(event) => setReportTitle(event.target.value)} /></Field.Root>
+              {canFilterCancellation && <Field.Root><Field.Label>Export data</Field.Label><NativeSelect.Root size="sm"><NativeSelect.Field value={cancelledRecords} onChange={(event) => setCancelledRecords(event.target.value as CancelledRecords)}>
+                <option value="include">All data (including cancelled)</option><option value="exclude">Except cancelled</option>
+              </NativeSelect.Field><NativeSelect.Indicator /></NativeSelect.Root><Field.HelperText>{exportRows.length} record(s) will be exported.</Field.HelperText></Field.Root>}
               {more && <Field.Root><Field.Label>File name</Field.Label><Input size="sm" value={fileName} onChange={(event) => setFileName(event.target.value)} /></Field.Root>}
               {more && <>
-              <Field.Root><Field.Label>Records</Field.Label><NativeSelect.Root><NativeSelect.Field value={scope} onChange={(event) => setScope(event.target.value)}><option value="results">All current results ({rows.length})</option><option value="page">Current page ({pageRows.length})</option><option value="selected">Selected records ({selected.length})</option></NativeSelect.Field><NativeSelect.Indicator /></NativeSelect.Root></Field.Root>
-              {scope === "selected" && <Box maxH="180px" overflow="auto" borderWidth="1px" p={2}>{rows.map((row, index) => <Checkbox.Root key={index} display="flex" checked={selected.includes(index)} onCheckedChange={({ checked }) => setSelected((current) => checked ? [...current, index] : current.filter((item) => item !== index))}><Checkbox.HiddenInput /><Checkbox.Control /><Checkbox.Label>#{index + 1} {textValue(columns[0]?.render?.(row) ?? String((row as Record<string, unknown>)[columns[0]?.key] ?? ""))}</Checkbox.Label></Checkbox.Root>)}</Box>}
+              <Field.Root><Field.Label>Records</Field.Label><NativeSelect.Root><NativeSelect.Field value={scope} onChange={(event) => setScope(event.target.value)}><option value="results">All current results ({resultRows.length})</option><option value="page">Current page ({currentPageRows.length})</option><option value="selected">Selected records ({selectedRows.length})</option></NativeSelect.Field><NativeSelect.Indicator /></NativeSelect.Root></Field.Root>
+              {scope === "selected" && <Box maxH="180px" overflow="auto" borderWidth="1px" p={2}>{rows.map((row, index) => cancellationPolicy === "exclude" && isCancelledRecord(row) ? null : <Checkbox.Root key={index} display="flex" checked={selected.includes(index)} onCheckedChange={({ checked }) => setSelected((current) => checked ? [...current, index] : current.filter((item) => item !== index))}><Checkbox.HiddenInput /><Checkbox.Control /><Checkbox.Label>#{index + 1} {textValue(columns[0]?.render?.(row) ?? String((row as Record<string, unknown>)[columns[0]?.key] ?? ""))}</Checkbox.Label></Checkbox.Root>)}</Box>}
               </>}
               <Box as="fieldset" borderWidth="1px" borderRadius="lg" p={3} minW={0}>
                 <Text as="legend" fontSize="xs" fontWeight="semibold" px={1}>Columns</Text>

@@ -30,6 +30,7 @@ export type PaymentStatus = (typeof PAYMENT_STATUSES)[number];
 export interface VendorPayment {
   sno: number;
   companyId: string;
+  companyName?: string | null;
   vendorId: string;
   amount: number;
   paymentDate: string;
@@ -74,6 +75,6 @@ export interface VendorPaymentFilters {
 
 export type VendorPaymentBulkInput = {
   companyId: string;
-  vendorId: string;
-  payments: Omit<VendorPaymentInput, "companyId" | "vendorId">[];
+  chequeNo: string;
+  payments: Omit<VendorPaymentInput, "companyId" | "chequeNo">[];
 };
